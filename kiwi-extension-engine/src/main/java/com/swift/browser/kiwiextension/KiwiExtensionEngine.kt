@@ -146,7 +146,7 @@ class KiwiExtensionEngine(private val context: Context) {
         }
 
         val decision = adBlockEngine.checkNetworkRequest(url, initiatorUrl, resourceType)
-        if (decision.shouldBlock) {
+        if (decision?.shouldBlock == true) {
             return blockedResponse()
         }
         return null
