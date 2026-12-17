@@ -41,7 +41,6 @@ dependencies {
     implementation(project(":history-engine"))
     implementation(project(":download-engine"))
     implementation(project(":notification-engine"))
-    // implementation(project(":extension-engine"))
-    implementation(project(":kiwi-extension-engine"))
+    implementation(project(":extension-engine"))
     implementation(project(":analytics-core"))
 }

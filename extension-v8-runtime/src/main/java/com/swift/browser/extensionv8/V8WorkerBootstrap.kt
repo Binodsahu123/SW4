@@ -1044,9 +1044,7 @@ object V8WorkerBootstrap {
                             onCompleted: __createEvent('webNavigation.onCompleted'),
                             onErrorOccurred: __createEvent('webNavigation.onErrorOccurred'),
                             onHistoryStateUpdated: __createEvent('webNavigation.onHistoryStateUpdated'),
-                            onCreatedNavigationTarget: __createEvent('webNavigation.onCreatedNavigationTarget'),
-                            onReferenceFragmentUpdated: __createEvent('webNavigation.onReferenceFragmentUpdated'),
-                            onTabReplaced: __createEvent('webNavigation.onTabReplaced')
+                            onReferenceFragmentUpdated: __createEvent('webNavigation.onReferenceFragmentUpdated')
                         },
                         offscreen: {
                             Reason: {
@@ -1106,7 +1104,6 @@ object V8WorkerBootstrap {
                             update: function(id, options, cb) { return __callHost('notifications.update', [id, options || {}], cb); },
                             clear: function(id, cb) { return __callHost('notifications.clear', [id], cb); },
                             getAll: function(cb) { return __callHost('notifications.getAll', [], cb); },
-                            getPermissionLevel: function(cb) { return __callHost('notifications.getPermissionLevel', [], cb); },
                             onClosed: __createEvent('notifications.onClosed'),
                             onClicked: __createEvent('notifications.onClicked'),
                             onButtonClicked: __createEvent('notifications.onButtonClicked')
@@ -2241,45 +2238,19 @@ object V8WorkerBootstrap {
                         };
                     }
                     if (typeof global.navigator === 'undefined') {
-                        var __desktopBrands = [
-                            { brand: 'Chromium', version: '134' },
-                            { brand: 'Google Chrome', version: '134' },
-                            { brand: 'Not:A-Brand', version: '24' }
-                        ];
-                        var __desktopFullBrands = [
-                            { brand: 'Chromium', version: '134.0.6998.89' },
-                            { brand: 'Google Chrome', version: '134.0.6998.89' },
-                            { brand: 'Not:A-Brand', version: '24.0.0.0' }
-                        ];
                         global.navigator = {
-                            userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
+                            userAgent: 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36',
                             language: 'en-US',
                             languages: ['en-US', 'en'],
                             onLine: true,
-                            platform: 'Linux x86_64',
-                            hardwareConcurrency: 8,
-                            maxTouchPoints: 0,
+                            platform: 'Linux armv8l',
+                            hardwareConcurrency: 4,
+                            maxTouchPoints: 5,
                             vendor: 'Google Inc.',
                             userAgentData: {
-                                brands: __desktopBrands,
-                                mobile: false,
-                                platform: 'Linux',
-                                getHighEntropyValues: function() {
-                                    return Promise.resolve({
-                                        architecture: 'x86',
-                                        bitness: '64',
-                                        brands: __desktopBrands,
-                                        fullVersionList: __desktopFullBrands,
-                                        mobile: false,
-                                        model: '',
-                                        platform: 'Linux',
-                                        platformVersion: '6.5.0',
-                                        uaFullVersion: '134.0.6998.89'
-                                    });
-                                },
-                                toJSON: function() {
-                                    return { brands: __desktopBrands, mobile: false, platform: 'Linux' };
-                                }
+                                brands: [{ brand: 'Chromium', version: '134' }, { brand: 'Google Chrome', version: '134' }],
+                                mobile: true,
+                                platform: 'Android'
                             }
                         };
                     }
@@ -4305,7 +4276,7 @@ object V8WorkerBootstrap {
                         }
 
                         if (eventName === 'action.onClicked') {
-                            return global.chrome.action.onClicked._dispatch(payload ? (payload.tab || payload) : {});
+                            return global.chrome.action.onClicked._dispatch(payload ? payload.tab : {});
                         }
 
                         // Generic Chrome event objects (history, downloads, bookmarks,
@@ -4333,7 +4304,7 @@ object V8WorkerBootstrap {
                                 return dynamicEvent._dispatch(dynamicPayload.bookmark || dynamicPayload);
                             }
                             if (eventName.indexOf('permissions.') === 0) {
-                                return dynamicEvent._dispatch(dynamicPayload);
+                                return dynamicEvent._dispatch(dynamicPayload.permissions || dynamicPayload);
                             }
                             if (eventName === 'webRequest.onAuthRequired') {
                                 var authReqId = dynamicPayload.authRequestId || (dynamicPayload.details && dynamicPayload.details.requestId) || '';

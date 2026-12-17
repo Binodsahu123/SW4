@@ -12,7 +12,6 @@ object ExtensionHostPatternMatcher {
         val isAllUrls: Boolean = rawPattern.trim() == "<all_urls>"
         val scheme: String
         val host: String
-        val port: String?
         val path: String
         val isValid: Boolean
 
@@ -21,7 +20,6 @@ object ExtensionHostPatternMatcher {
             if (isAllUrls) {
                 scheme = "*"
                 host = "*"
-                port = null
                 path = "/*"
                 isValid = true
             } else {
@@ -31,40 +29,26 @@ object ExtensionHostPatternMatcher {
                     val remainder = trimmed.substring(schemeSep + 3)
                     val pathSep = remainder.indexOf('/')
                     val rawParsedHost = (if (pathSep >= 0) remainder.substring(0, pathSep) else remainder).lowercase()
-                    val (parsedHost, parsedPort) = splitHostAndPort(rawParsedHost)
+                    val parsedHost = if (rawParsedHost.startsWith("[")) {
+                        val close = rawParsedHost.indexOf(']')
+                        if (close >= 0) rawParsedHost.substring(0, close + 1) else rawParsedHost
+                    } else {
+                        rawParsedHost.substringBefore(':')
+                    }
                     val parsedPath = if (pathSep >= 0) remainder.substring(pathSep) else "/*"
 
                     scheme = parsedScheme
-                    host = if (parsedScheme == "file") "" else parsedHost.trimEnd('.')
-                    port = if (parsedScheme == "file" || parsedPort == "*") null else parsedPort
+                    host = if (parsedScheme == "file") "" else parsedHost
                     path = parsedPath
                     isValid = isValidScheme(scheme) &&
-                        (scheme == "file" || (isValidHost(host) && isValidPort(port))) &&
+                        (scheme == "file" || isValidHost(host)) &&
                         isValidPath(path)
                 } else {
                     scheme = "*"
                     host = "*"
-                    port = null
                     path = "/*"
                     isValid = false
                 }
-            }
-        }
-
-        private fun splitHostAndPort(authority: String): Pair<String, String?> {
-            if (authority.startsWith("[")) {
-                val close = authority.indexOf(']')
-                if (close < 0) return authority to null
-                val hostPart = authority.substring(0, close + 1)
-                val rest = authority.substring(close + 1)
-                val portPart = if (rest.startsWith(":")) rest.substring(1).takeIf { it.isNotEmpty() } else null
-                return hostPart to portPart
-            }
-            val colonIdx = authority.lastIndexOf(':')
-            return if (colonIdx > 0) {
-                authority.substring(0, colonIdx) to authority.substring(colonIdx + 1).takeIf { it.isNotEmpty() }
-            } else {
-                authority to null
             }
         }
 
@@ -80,12 +64,6 @@ object ExtensionHostPatternMatcher {
                 return domain.isNotBlank() && !domain.contains("*")
             }
             return !h.contains("*")
-        }
-
-        private fun isValidPort(p: String?): Boolean {
-            if (p == null) return true
-            val portNum = p.toIntOrNull() ?: return false
-            return portNum in 1..65535
         }
 
         private fun isValidPath(p: String): Boolean {
@@ -133,13 +111,11 @@ object ExtensionHostPatternMatcher {
             val pathStartIdx = remainder.indexOfAny(charArrayOf('/', '?', '#'))
             val rawAuthority = (if (pathStartIdx >= 0) remainder.substring(0, pathStartIdx) else remainder)
                 .substringAfterLast('@')
-            val (rawUrlHost, rawUrlPort) = splitHostAndPort(rawAuthority.lowercase())
-            val urlHost = rawUrlHost.trimEnd('.')
-            val effectiveUrlPort = rawUrlPort ?: when (urlScheme) {
-                "http", "ws" -> "80"
-                "https", "wss" -> "443"
-                "ftp" -> "21"
-                else -> null
+            val urlHost = if (rawAuthority.startsWith("[")) {
+                val close = rawAuthority.indexOf(']')
+                (if (close >= 0) rawAuthority.substring(0, close + 1) else rawAuthority).lowercase()
+            } else {
+                rawAuthority.substringBefore(':').lowercase()
             }
 
             val urlPath = when {
@@ -159,11 +135,6 @@ object ExtensionHostPatternMatcher {
                 } else {
                     if (host != urlHost) return false
                 }
-            }
-
-            // Port Check (when explicit port is specified on pattern)
-            if (port != null && port != effectiveUrlPort) {
-                return false
             }
 
             // Path Check
@@ -202,7 +173,7 @@ object ExtensionHostPatternMatcher {
         val parsed = ParsedPattern(trimmed)
         if (!parsed.isValid) return trimmed
         val s = parsed.scheme
-        val h = if (parsed.port != null) "${parsed.host}:${parsed.port}" else parsed.host
+        val h = parsed.host
         val p = parsed.path
         return "$s://$h$p"
     }
@@ -242,11 +213,6 @@ object ExtensionHostPatternMatcher {
             } else {
                 if (child.host != parent.host) return false
             }
-        }
-
-        // Port subset check
-        if (parent.port != null && child.port != parent.port) {
-            return false
         }
 
         // Path subset check
