@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -96,7 +96,7 @@ fun KiwiExtensionBrandIcon(
     modifier: Modifier = Modifier.size(20.dp)
 ) {
     Icon(
-        imageVector = Icons.Default.Extension,
+        imageVector = Icons.Default.Build,
         contentDescription = extension.name,
         modifier = modifier,
         tint = MaterialTheme.colorScheme.primary
@@ -116,7 +116,7 @@ fun KiwiExtensionChromeStoreFloatingButton(
         onClick = { KiwiExtensionManagerState.openManagerUi() },
         modifier = modifier
     ) {
-        Icon(imageVector = Icons.Default.Extension, contentDescription = "Kiwi Extensions")
+        Icon(imageVector = Icons.Default.Build, contentDescription = "Kiwi Extensions")
     }
 }
 

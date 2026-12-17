@@ -2,6 +2,7 @@ package com.swift.browser.kiwiextension
 
 import android.content.Context
 import com.swift.browser.extensionv8.RemoteV8WorkerClient
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**

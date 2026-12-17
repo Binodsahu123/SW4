@@ -44,8 +44,8 @@ class KiwiBrowserBackendAdapters(private val context: Context) {
 
     fun queryTabsJson(): JSONArray {
         val out = JSONArray()
-        val tabEngine = runCatching { TabEngineProvider.getOrNull() }.getOrNull() ?: return out
-        val tabs = runCatching { tabEngine.getAllTabs() }.getOrNull() ?: return out
+        val tabEngine = runCatching { TabEngineProvider.getEngine(appContext) }.getOrNull() ?: return out
+        val tabs = runCatching { tabEngine.groups.value.flatMap { it.tabs } }.getOrNull() ?: return out
         val activeId = runCatching { tabEngine.getActiveTab()?.id }.getOrNull()
         for ((index, tab) in tabs.withIndex()) {
             out.put(JSONObject().apply {
@@ -96,7 +96,7 @@ class KiwiBrowserBackendAdapters(private val context: Context) {
         if (!HistoryEngineProvider.isInitialized()) return out
         val results = runCatching {
             runBlocking(Dispatchers.IO) {
-                HistoryEngineProvider.api.searchHistory(query, startTime, endTime, limit)
+                HistoryEngineProvider.api.queryHistory(query, startTime, endTime, limit)
             }
         }.getOrDefault(emptyList())
         for (item in results) {
@@ -136,8 +136,8 @@ class KiwiBrowserBackendAdapters(private val context: Context) {
             out.put(JSONObject().apply {
                 put("id", d.id)
                 put("url", d.url)
-                put("filename", d.fileName)
-                put("state", d.status.name)
+                put("filename", d.title)
+                put("state", d.status)
             })
         }
         return out

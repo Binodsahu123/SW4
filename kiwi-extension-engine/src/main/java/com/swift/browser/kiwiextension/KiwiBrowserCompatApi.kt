@@ -94,7 +94,7 @@ fun KiwiExtensionEngine.onCreatedNavigationTarget(
             if (extId.isNotBlank()) {
                 val gen = client.getWorkerGeneration(extId)
                 if (gen > 0) {
-                    client.evaluateEvent(extId, gen, "nav_${System.nanoTime()}", "webNavigation.onCreatedNavigationTarget", payload)
+                    client.evaluateEvent(extId, gen, "webNavigation.onCreatedNavigationTarget", payload)
                 }
             }
         }
@@ -130,7 +130,7 @@ fun KiwiExtensionEngine.triggerContextMenuClick(
         .toString()
     val gen = v8WorkerClient.getWorkerGeneration(extensionId)
     if (gen > 0) {
-        v8WorkerClient.evaluateEvent(extensionId, gen, "cm_${System.nanoTime()}", "contextMenus.onClicked", payload)
+        v8WorkerClient.evaluateEvent(extensionId, gen, "contextMenus.onClicked", payload)
     }
 }
 
