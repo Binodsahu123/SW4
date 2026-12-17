@@ -38,6 +38,7 @@ class KiwiBrowserBackendAdapters(private val context: Context) {
     private val sessionStorageByExt = ConcurrentHashMap<String, ConcurrentHashMap<String, Any?>>()
     private val alarmsByExt = ConcurrentHashMap<String, ConcurrentHashMap<String, JSONObject>>()
     private val grantedPermsByExt = ConcurrentHashMap<String, MutableSet<String>>()
+    private val declaredOptionalPermsByExt = ConcurrentHashMap<String, Set<String>>()
     private val storagePrefs by lazy {
         appContext.getSharedPreferences("kiwi_extension_storage", Context.MODE_PRIVATE)
     }
@@ -49,7 +50,7 @@ class KiwiBrowserBackendAdapters(private val context: Context) {
         val activeId = runCatching { tabEngine.getActiveTab()?.id }.getOrNull()
         for ((index, tab) in tabs.withIndex()) {
             out.put(JSONObject().apply {
-                put("id", tab.id.hashCode())
+                put("id", KiwiTabIdMapper.getIntId(tab.id))
                 put("tabUuid", tab.id)
                 put("index", index)
                 put("url", tab.url)
@@ -63,6 +64,29 @@ class KiwiBrowserBackendAdapters(private val context: Context) {
 
     fun getCookiesForUrl(url: String): String {
         return runCatching { CookieManager.getInstance().getCookie(url).orEmpty() }.getOrDefault("")
+    }
+
+    fun getCookiesListJson(url: String): JSONArray {
+        val out = JSONArray()
+        val raw = getCookiesForUrl(url)
+        if (raw.isBlank()) return out
+        val host = runCatching { android.net.Uri.parse(url).host.orEmpty() }.getOrDefault("")
+        for (pair in raw.split(";")) {
+            val idx = pair.indexOf('=')
+            if (idx <= 0) continue
+            val name = pair.substring(0, idx).trim()
+            val value = pair.substring(idx + 1).trim()
+            if (name.isEmpty()) continue
+            out.put(JSONObject().apply {
+                put("name", name)
+                put("value", value)
+                put("domain", host)
+                put("path", "/")
+                put("secure", url.startsWith("https://", ignoreCase = true))
+                put("httpOnly", false)
+            })
+        }
+        return out
     }
 
     fun searchBookmarksJson(query: String, limit: Int = 50): JSONArray {
@@ -244,6 +268,16 @@ class KiwiBrowserBackendAdapters(private val context: Context) {
         } else {
             storagePrefs.edit().remove("local_$extensionId").apply()
         }
+    }
+
+    fun setDeclaredOptionalPermissions(extensionId: String, optionalPermissions: List<String>) {
+        declaredOptionalPermsByExt[extensionId] = optionalPermissions.toSet()
+    }
+
+    fun areOptionalPermissionsDeclared(extensionId: String, requested: List<String>): Boolean {
+        if (requested.isEmpty()) return false
+        val declared = declaredOptionalPermsByExt[extensionId].orEmpty()
+        return requested.all { it in declared }
     }
 
     fun getPermissions(extensionId: String): List<String> =

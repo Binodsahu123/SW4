@@ -231,7 +231,7 @@ Java_com_swift_browser_kiwiextension_KiwiNativeCoreBridge_nativeResolveApiRouteJ
         return ToJString(env, kiwi::extension::KiwiApiRouter::GetInstance().ResolveApiRouteJson(
             JString(env, extId), JString(env, apiName)));
     } catch (...) {
-        return ToJString(env, "{\"allowed\":true,\"target\":\"core_native\"}");
+        return ToJString(env, "{\"allowed\":false,\"target\":\"core_native\",\"reason\":\"JNI_ERROR\"}");
     }
 }
 

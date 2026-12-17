@@ -52,7 +52,14 @@ class KiwiExtensionUiHost(
                     return serveChromeResourceShim(urlStr)
                 }
 
-                if (uri.host == "kiwi-extensions.local") {
+                val host = uri.host.orEmpty()
+                if (host.endsWith(".chromiumapp.local", ignoreCase = true)) {
+                    val extId = host.removeSuffix(".chromiumapp.local")
+                    val relPath = uri.path.orEmpty().trimStart('/').ifBlank { "index.html" }
+                    return engine.interceptWebViewRequest("chrome-extension://$extId/$relPath", urlStr)
+                }
+
+                if (host == "kiwi-extensions.local") {
                     val path = uri.path.orEmpty()
                     if (path.endsWith("/kiwi_extensions_ui/extensions.html")) {
                         return servePatchedKiwiExtensionsHtml()
@@ -80,10 +87,16 @@ class KiwiExtensionUiHost(
                 }
             }
 
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                super.onPageCommitVisible(view, url)
+                if (view != null && !url.isNullOrBlank()) {
+                    injectMatchedScriptsOnWebView(view, url, "document_end")
+                }
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 if (view != null && !url.isNullOrBlank()) {
-                    injectMatchedScriptsOnWebView(view, url, "document_end")
                     injectMatchedScriptsOnWebView(view, url, "document_idle")
                 }
             }
@@ -360,11 +373,16 @@ class KiwiExtensionUiHost(
                 }
             }
 
+            val world = entry.optString("world", "ISOLATED")
             val jsArr = entry.optJSONArray("js")
             if (jsArr != null) {
                 for (j in 0 until jsArr.length()) {
                     val code = readSafeExtensionText(rootDir, jsArr.optString(j)) ?: continue
-                    val wrapped = "(function(){try{$code}catch(e){console.error('[KiwiContentScript]',e);}})();"
+                    val wrapped = if (world.equals("MAIN", ignoreCase = true)) {
+                        "(function(){try{$code}catch(e){console.error('[KiwiMainScript]',e);}})();"
+                    } else {
+                        "(function(){'use strict';var window=globalThis;var chrome=window.chrome||{};try{$code}catch(e){console.error('[KiwiIsolatedScript]',e);}})();"
+                    }
                     webView.evaluateJavascript(wrapped, null)
                 }
             }

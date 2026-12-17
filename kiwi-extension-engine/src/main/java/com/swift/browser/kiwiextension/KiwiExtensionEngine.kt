@@ -52,8 +52,16 @@ class KiwiExtensionEngine(private val context: Context) {
         appContext.getSharedPreferences("kiwi_extensions_meta", Context.MODE_PRIVATE)
     }
 
+    val backendAdapters: KiwiBrowserBackendAdapters by lazy {
+        KiwiBrowserBackendAdapters(appContext)
+    }
+
     val v8WorkerClient: RemoteV8WorkerClient by lazy {
         RemoteV8WorkerClient(appContext, V8RuntimeConfig())
+    }
+
+    val v8WorkerBridge: KiwiV8WorkerBridge by lazy {
+        KiwiV8WorkerBridge(appContext, v8WorkerClient, backendAdapters)
     }
 
     val adBlockEngine: BraveAdBlockEngine by lazy {
@@ -65,6 +73,7 @@ class KiwiExtensionEngine(private val context: Context) {
 
     fun initialize(): Boolean {
         val loaded = KiwiNativeCoreBridge.ensureLoaded()
+        v8WorkerBridge.attach()
         if (!initialized) {
             initialized = true
             reloadInstalledExtensions()
@@ -163,13 +172,25 @@ class KiwiExtensionEngine(private val context: Context) {
             unpackedRoot.copyRecursively(targetDir, overwrite = true)
 
             prefs.edit().putBoolean("enabled_$extId", true).apply()
-            registerExtension(extId, manifest.optString("version", "1.0"), targetDir.absolutePath, manifestJson)
+            val gen = registerExtension(extId, manifest.optString("version", "1.0"), targetDir.absolutePath, manifestJson)
 
-            val bgSw = manifest.optJSONObject("background")?.optString("service_worker", "").orEmpty()
+            val bgObj = manifest.optJSONObject("background")
+            val bgSw = bgObj?.optString("service_worker", "").orEmpty()
+            val bgIsModule = bgObj?.optString("type", "") == "module"
             if (bgSw.isNotBlank()) {
                 val swFile = File(targetDir, bgSw)
                 if (swFile.isFile) {
-                    runCatching { v8WorkerClient.startWorker(extId, swFile.readText()) }
+                    runCatching {
+                        v8WorkerBridge.startServiceWorker(
+                            extensionId = extId,
+                            scriptPath = bgSw,
+                            generationId = gen,
+                            scriptContent = swFile.readText(),
+                            isModule = bgIsModule,
+                            isPrivate = false,
+                            extensionRootPath = targetDir.absolutePath
+                        )
+                    }
                 }
             }
 
@@ -298,6 +319,23 @@ class KiwiExtensionEngine(private val context: Context) {
         val bgPersistent = bgObj?.optBoolean("persistent", false) ?: false
 
         val warEncoded = encodeWebAccessibleResources(root.optJSONArray("web_accessible_resources"))
+
+        val grantedPerms = mutableListOf<String>()
+        root.optJSONArray("permissions")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let(grantedPerms::add)
+        }
+        backendAdapters.grantPermissions(extensionId, grantedPerms)
+
+        val optionalPerms = mutableListOf<String>()
+        root.optJSONArray("optional_permissions")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let(optionalPerms::add)
+        }
+        backendAdapters.setDeclaredOptionalPermissions(extensionId, optionalPerms)
+
+        val csEncoded = encodeContentScripts(root.optJSONArray("content_scripts"))
+        if (csEncoded.isNotBlank()) {
+            KiwiNativeCoreBridge.registerContentScripts(extensionId, csEncoded)
+        }
 
         val gen = KiwiNativeCoreBridge.registerEnabled(extensionId, version, installPath, manifestVersion)
         KiwiNativeCoreBridge.registerManifest(
@@ -463,6 +501,24 @@ class KiwiExtensionEngine(private val context: Context) {
         return lines.joinToString("\n")
     }
 
+    private fun encodeContentScripts(arr: JSONArray?): String {
+        if (arr == null || arr.length() == 0) return ""
+        val lines = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val runAt = obj.optString("run_at", "document_idle").ifBlank { "document_idle" }
+            val world = obj.optString("world", "ISOLATED").ifBlank { "ISOLATED" }
+            val matches = joinJsonStringArray(obj.optJSONArray("matches"))
+            val excludes = joinJsonStringArray(obj.optJSONArray("exclude_matches"))
+            val js = joinJsonStringArray(obj.optJSONArray("js"))
+            val css = joinJsonStringArray(obj.optJSONArray("css"))
+            if (matches.isNotBlank() && (js.isNotBlank() || css.isNotBlank())) {
+                lines.add("cs_$i\t$runAt\t$world\t$matches\t$excludes\t$js\t$css")
+            }
+        }
+        return lines.joinToString("\n")
+    }
+
     private fun joinJsonStringArray(arr: JSONArray?): String {
         if (arr == null) return ""
         val list = mutableListOf<String>()
@@ -560,11 +616,14 @@ class KiwiExtensionEngine(private val context: Context) {
         }
     }
 
-    fun onPageCommitVisible(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) {}
+    fun onPageCommitVisible(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) {
+        if (view != null && !url.isNullOrBlank()) {
+            injectContentScripts(view, url, "document_end", isPrivate, tabId)
+        }
+    }
 
     fun onPageFinished(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) {
         if (view != null && !url.isNullOrBlank()) {
-            injectContentScripts(view, url, "document_end", isPrivate, tabId)
             injectContentScripts(view, url, "document_idle", isPrivate, tabId)
         }
     }

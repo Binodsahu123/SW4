@@ -77,8 +77,8 @@ std::string KiwiApiRouter::ResolveApiRouteJson(const std::string& extensionId,
         std::lock_guard<std::mutex> lock(m_mutex);
         auto it = m_permissions.find(extensionId);
         if (it == m_permissions.end()) {
-            // If policy hasn't been pushed yet, allow host adapter to enforce.
-            allowed = true;
+            // Deny by default when no permission policy is registered for the extension.
+            allowed = false;
         } else {
             allowed = it->second.find(reqPerm) != it->second.end();
         }

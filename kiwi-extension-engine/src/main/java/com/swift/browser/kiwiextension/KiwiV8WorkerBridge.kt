@@ -82,9 +82,8 @@ class KiwiV8WorkerBridge(
             }
             "cookies.getAll" -> {
                 val url = args.optString("url", "")
-                val cookieHeader = backendAdapters.getCookiesForUrl(url)
-                val res = JSONObject().put("cookieHeader", cookieHeader)
-                v8Client.resolveHostCall(extensionId, generationId, requestId, res.toString(), "")
+                val cookies = backendAdapters.getCookiesListJson(url)
+                v8Client.resolveHostCall(extensionId, generationId, requestId, cookies.toString(), "")
             }
             "action.setBadgeText", "browserAction.setBadgeText" -> {
                 KiwiNativeCoreBridge.setActionBadgeText(extensionId, args.optString("text", ""))
@@ -203,11 +202,24 @@ class KiwiV8WorkerBridge(
                 if (reqArr != null) {
                     for (i in 0 until reqArr.length()) reqArr.optString(i).takeIf { it.isNotBlank() }?.let(list::add)
                 }
-                backendAdapters.grantPermissions(extensionId, list)
-                v8Client.resolveHostCall(
-                    extensionId, generationId, requestId,
-                    JSONObject().put("granted", true).toString(), ""
-                )
+                if (!backendAdapters.areOptionalPermissionsDeclared(extensionId, list)) {
+                    v8Client.resolveHostCall(
+                        extensionId,
+                        generationId,
+                        requestId,
+                        JSONObject().put("granted", false).toString(),
+                        "Requested permission(s) not declared in manifest optional_permissions"
+                    )
+                } else {
+                    backendAdapters.grantPermissions(extensionId, list)
+                    v8Client.resolveHostCall(
+                        extensionId,
+                        generationId,
+                        requestId,
+                        JSONObject().put("granted", true).toString(),
+                        ""
+                    )
+                }
             }
             "alarms.create" -> {
                 val name = args.optString("name", "")
@@ -226,11 +238,13 @@ class KiwiV8WorkerBridge(
                 )
             }
             else -> {
-                val fallback = JSONObject()
-                    .put("routedTarget", target)
-                    .put("api", apiName)
-                    .put("status", "routed")
-                v8Client.resolveHostCall(extensionId, generationId, requestId, fallback.toString(), "")
+                v8Client.resolveHostCall(
+                    extensionId,
+                    generationId,
+                    requestId,
+                    "",
+                    "NOT_IMPLEMENTED: $apiName (target=$target)"
+                )
             }
         }
     }
