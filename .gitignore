@@ -1,5 +1,7 @@
 .gradle/
 **/build/
+!kiwi-extension-engine/src/main/cpp/chromium_shims/build/
+!kiwi-extension-engine/src/main/cpp/chromium_shims/build/**
 local.properties
 *.jks
 *.keystore
