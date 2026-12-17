@@ -431,7 +431,7 @@ class KiwiExtensionUiHost(
         }
 
         @JavascriptInterface
-        fun getDeveloperMode(): Boolean = uiPrefs.getBoolean("developer_mode", false)
+        fun getDeveloperMode(): Boolean = uiPrefs.getBoolean("developer_mode", true)
 
         @JavascriptInterface
         fun setDeveloperMode(enabled: Boolean) {

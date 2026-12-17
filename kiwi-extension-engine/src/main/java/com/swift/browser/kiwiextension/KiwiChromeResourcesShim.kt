@@ -434,6 +434,8 @@ export class PolymerElement extends HTMLElement {
       });
     }
   }
+  ready() {}
+  disconnectedCallback() {}
   connectedCallback() {
     if (!this.shadowRoot && this.constructor.template) {
       const root = this.attachShadow({ mode: 'open' });
@@ -585,6 +587,8 @@ export class CrViewManagerElement extends PolymerElement {
   }
 }
 export class CrCheckboxElement extends PolymerElement {
+  ready() {}
+  disconnectedCallback() {}
   connectedCallback() {
     if (!this.shadowRoot) {
       const r = this.attachShadow({ mode: 'open' });
@@ -602,6 +606,8 @@ export class CrCheckboxElement extends PolymerElement {
   get checked() { return !!this._c; }
 }
 export class CrToggleElement extends PolymerElement {
+  ready() {}
+  disconnectedCallback() {}
   connectedCallback() {
     if (!this.shadowRoot) {
       const r = this.attachShadow({ mode: 'open' });
@@ -619,6 +625,8 @@ export class CrToggleElement extends PolymerElement {
   get checked() { return !!this._c; }
 }
 export class CrToolbarElement extends PolymerElement {
+  ready() {}
+  disconnectedCallback() {}
   connectedCallback() {
     if (!this.shadowRoot) {
       const r = this.attachShadow({ mode: 'open' });
@@ -633,6 +641,8 @@ export class CrToolbarElement extends PolymerElement {
   }
 }
 export class CrButtonElement extends PolymerElement {
+  ready() {}
+  disconnectedCallback() {}
   connectedCallback() {
     if (!this.shadowRoot) {
       const r = this.attachShadow({ mode: 'open' });
