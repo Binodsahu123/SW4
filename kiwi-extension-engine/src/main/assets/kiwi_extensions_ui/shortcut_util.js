@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assertNotReached} from 'chrome://resources/js/assert_ts.js';
-import {isChromeOS, isMac} from 'chrome://resources/js/cr.m.js';
+import {assertNotReached} from 'https://kiwi-extensions.local/resources/js/assert_ts.js';
+import {isChromeOS, isMac} from 'https://kiwi-extensions.local/resources/js/cr.m.js';
 
 
 export const Key = Object.freeze({ COMMA: 188, DEL: 46, DOWN: 40, END: 35, ESCAPE: 27, HOME: 36, INS: 45, LEFT: 37, MEDIA_NEXT_TRACK: 176, MEDIA_PLAY_PAUSE: 179, MEDIA_PREV_TRACK: 177, MEDIA_STOP: 178, PAGE_DOWN: 34, PAGE_UP: 33, PERIOD: 190, RIGHT: 39, SPACE: 32, TAB: 9, UP: 38 });

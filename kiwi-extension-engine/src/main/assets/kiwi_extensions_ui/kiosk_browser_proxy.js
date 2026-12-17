@@ -7,7 +7,7 @@
  * the browser.
  */
 
-import {sendWithPromise} from 'chrome://resources/js/cr.m.js';
+import {sendWithPromise} from 'https://kiwi-extensions.local/resources/js/cr.m.js';
 
                              
                         

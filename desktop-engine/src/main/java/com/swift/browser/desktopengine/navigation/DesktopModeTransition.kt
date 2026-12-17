@@ -207,8 +207,12 @@ object DesktopModeTransition {
     }
 
     fun onPageFinished(tabId: String, url: String, webView: WebView) {
+        val host = try { android.net.Uri.parse(url).host.orEmpty() } catch (_: Exception) { "" }
         val appliedMode = tabAppliedModeMap[tabId]
-        if (appliedMode == DesktopMode.DESKTOP) {
+        val isSiteDesktop = try {
+            com.swift.browser.desktopengine.api.DesktopEngineProvider.api.isDesktopMode(host)
+        } catch (_: Exception) { false }
+        if (appliedMode == DesktopMode.DESKTOP || isSiteDesktop) {
             DesktopViewportPolicy.apply(webView, DesktopMode.DESKTOP)
         }
         val currentGen = getGeneration(tabId)

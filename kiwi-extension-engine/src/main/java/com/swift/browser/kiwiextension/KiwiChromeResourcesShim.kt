@@ -58,7 +58,7 @@ object KiwiChromeResourcesShim {
             urlStr.contains("cr_elements/") || urlStr.contains("cr_components/") || urlStr.contains("polymer/v3_0/") ->
                 GENERIC_ELEMENT_SHIM_JS
             else -> "export {};\n"
-        }
+        }.replace("chrome://resources/", "https://kiwi-extensions.local/resources/")
         return jsOrCss("application/javascript", js)
     }
 
@@ -231,7 +231,14 @@ object KiwiChromeResourcesShim {
     """.trimIndent()
 
     private fun jsOrCss(mime: String, body: String): WebResourceResponse =
-        WebResourceResponse(mime, "UTF-8", ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)))
+        WebResourceResponse(
+            mime,
+            "UTF-8",
+            200,
+            "OK",
+            mapOf("Access-Control-Allow-Origin" to "*"),
+            ByteArrayInputStream(body.toByteArray(Charsets.UTF_8))
+        )
 
     private const val POLYMER_SHIM_JS = """
 export function html(strings, ...values) {

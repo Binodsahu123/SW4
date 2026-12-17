@@ -2,17 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.m.js';
-import 'chrome://resources/cr_elements/cr_icons_css.m.js';
-import 'chrome://resources/cr_elements/cr_input/cr_input.m.js';
-import 'chrome://resources/cr_elements/hidden_style_css.m.js';
-import 'chrome://resources/polymer/v3_0/paper-styles/color.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_icon_button/cr_icon_button.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_icons_css.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_input/cr_input.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/hidden_style_css.m.js';
+import 'https://kiwi-extensions.local/resources/polymer/v3_0/paper-styles/color.js';
 
-import {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.m.js';
-import {assert} from 'chrome://resources/js/assert_ts.js';
-import {I18nMixin} from 'chrome://resources/js/i18n_mixin.js';
-import {IronA11yAnnouncer} from 'chrome://resources/polymer/v3_0/iron-a11y-announcer/iron-a11y-announcer.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrInputElement} from 'https://kiwi-extensions.local/resources/cr_elements/cr_input/cr_input.m.js';
+import {assert} from 'https://kiwi-extensions.local/resources/js/assert_ts.js';
+import {I18nMixin} from 'https://kiwi-extensions.local/resources/js/i18n_mixin.js';
+import {IronA11yAnnouncer} from 'https://kiwi-extensions.local/resources/polymer/v3_0/iron-a11y-announcer/iron-a11y-announcer.js';
+import {PolymerElement} from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {KeyboardShortcutDelegate} from './keyboard_shortcut_delegate.js';
 import {getTemplate} from './shortcut_input.html.js';

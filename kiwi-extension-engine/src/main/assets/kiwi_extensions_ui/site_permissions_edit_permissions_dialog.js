@@ -2,17 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.m.js';
-import 'chrome://resources/cr_elements/cr_dialog/cr_dialog.m.js';
-import 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.m.js';
-import 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.m.js';
-import 'chrome://resources/cr_elements/shared_style_css.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_button/cr_button.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_dialog/cr_dialog.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_radio_button/cr_radio_button.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_radio_group/cr_radio_group.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/shared_style_css.m.js';
 import './strings.m.js';
 
-import {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.m.js';
-import {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.m.js';
-import {I18nMixin} from 'chrome://resources/js/i18n_mixin.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrButtonElement} from 'https://kiwi-extensions.local/resources/cr_elements/cr_button/cr_button.m.js';
+import {CrDialogElement} from 'https://kiwi-extensions.local/resources/cr_elements/cr_dialog/cr_dialog.m.js';
+import {I18nMixin} from 'https://kiwi-extensions.local/resources/js/i18n_mixin.js';
+import {PolymerElement} from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './site_permissions_edit_permissions_dialog.html.js';
 import {SiteSettingsDelegate} from './site_settings_mixin.js';

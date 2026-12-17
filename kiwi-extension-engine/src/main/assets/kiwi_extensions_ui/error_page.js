@@ -2,24 +2,24 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.m.js';
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.m.js';
-import 'chrome://resources/cr_elements/cr_icons_css.m.js';
-import 'chrome://resources/cr_elements/icons.m.js';
-import 'chrome://resources/cr_elements/shared_style_css.m.js';
-import 'chrome://resources/cr_elements/shared_vars_css.m.js';
-import 'chrome://resources/polymer/v3_0/iron-collapse/iron-collapse.js';
-import 'chrome://resources/polymer/v3_0/iron-icon/iron-icon.js';
-import 'chrome://resources/polymer/v3_0/paper-styles/color.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_button/cr_button.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_icon_button/cr_icon_button.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_icons_css.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/icons.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/shared_style_css.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/shared_vars_css.m.js';
+import 'https://kiwi-extensions.local/resources/polymer/v3_0/iron-collapse/iron-collapse.js';
+import 'https://kiwi-extensions.local/resources/polymer/v3_0/iron-icon/iron-icon.js';
+import 'https://kiwi-extensions.local/resources/polymer/v3_0/paper-styles/color.js';
 import './code_section.js';
 import './shared_style.css.js';
 
-import {CrContainerShadowMixin} from 'chrome://resources/cr_elements/cr_container_shadow_mixin.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert_ts.js';
-import {FocusOutlineManager} from 'chrome://resources/js/cr/ui/focus_outline_manager.m.js';
-import {focusWithoutInk} from 'chrome://resources/js/cr/ui/focus_without_ink.m.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.m.js';
-import {afterNextRender, DomRepeatEvent, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrContainerShadowMixin} from 'https://kiwi-extensions.local/resources/cr_elements/cr_container_shadow_mixin.js';
+import {assert, assertNotReached} from 'https://kiwi-extensions.local/resources/js/assert_ts.js';
+import {FocusOutlineManager} from 'https://kiwi-extensions.local/resources/js/cr/ui/focus_outline_manager.m.js';
+import {focusWithoutInk} from 'https://kiwi-extensions.local/resources/js/cr/ui/focus_without_ink.m.js';
+import {loadTimeData} from 'https://kiwi-extensions.local/resources/js/load_time_data.m.js';
+import {afterNextRender, DomRepeatEvent, PolymerElement} from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './error_page.html.js';
 import {navigation, Page} from './navigation_helper.js';

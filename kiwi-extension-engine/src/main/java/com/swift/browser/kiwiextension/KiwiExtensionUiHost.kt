@@ -48,15 +48,15 @@ class KiwiExtensionUiHost(
                 val uri = request?.url ?: return null
                 val urlStr = uri.toString()
 
-                if (urlStr.startsWith("chrome://resources/")) {
-                    return KiwiChromeResourcesShim.serveChromeResource(urlStr)
-                }
-
                 val host = uri.host.orEmpty()
                 if (host.endsWith(".chromiumapp.local", ignoreCase = true)) {
                     val extId = host.removeSuffix(".chromiumapp.local")
                     val relPath = uri.path.orEmpty().trimStart('/').ifBlank { "index.html" }
                     return engine.interceptWebViewRequest("chrome-extension://$extId/$relPath", urlStr)
+                }
+
+                if (urlStr.startsWith("chrome://resources/") || (host == "kiwi-extensions.local" && uri.path.orEmpty().startsWith("/resources/"))) {
+                    return KiwiChromeResourcesShim.serveChromeResource(urlStr)
                 }
 
                 if (host == "kiwi-extensions.local") {
@@ -156,6 +156,7 @@ class KiwiExtensionUiHost(
             .replace("\$i18n{loadTimeClasses}", "")
             .replace("\$i18n{title}", "Extensions")
             .replace("<base href=\"chrome://extensions\">", "<base href=\"https://kiwi-extensions.local/ui/kiwi_extensions_ui/\">")
+            .replace("chrome://resources/", "https://kiwi-extensions.local/resources/")
             .replace(
                 "<script type=\"module\" src=\"extensions.js\"></script>",
                 "<script src=\"kiwi_bridge.js\"></script>\n  <script type=\"module\" src=\"extensions.js\"></script>"

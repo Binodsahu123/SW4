@@ -4,8 +4,8 @@
 
 import './strings.m.js';
 
-import {assertNotReached} from 'chrome://resources/js/assert_ts.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.m.js';
+import {assertNotReached} from 'https://kiwi-extensions.local/resources/js/assert_ts.js';
+import {loadTimeData} from 'https://kiwi-extensions.local/resources/js/load_time_data.m.js';
 
 export const SourceType = Object.freeze({ WEBSTORE: 'webstore', POLICY: 'policy', SIDELOADED: 'sideloaded', UNPACKED: 'unpacked', UNKNOWN: 'unknown' });
 

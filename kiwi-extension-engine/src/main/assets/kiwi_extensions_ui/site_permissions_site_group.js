@@ -2,18 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_expand_button/cr_expand_button.m.js';
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.m.js';
-import 'chrome://resources/cr_elements/shared_style_css.m.js';
-import 'chrome://resources/cr_elements/shared_vars_css.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_expand_button/cr_expand_button.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/cr_icon_button/cr_icon_button.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/shared_style_css.m.js';
+import 'https://kiwi-extensions.local/resources/cr_elements/shared_vars_css.m.js';
 import './strings.m.js';
 import './shared_style.css.js';
 import './shared_vars.css.js';
 import './site_permissions_edit_permissions_dialog.js';
 
-import {assert} from 'chrome://resources/js/assert_ts.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.m.js';
-import {DomRepeatEvent, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {assert} from 'https://kiwi-extensions.local/resources/js/assert_ts.js';
+import {loadTimeData} from 'https://kiwi-extensions.local/resources/js/load_time_data.m.js';
+import {DomRepeatEvent, PolymerElement} from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './site_permissions_site_group.html.js';
 import {SiteSettingsDelegate} from './site_settings_mixin.js';
