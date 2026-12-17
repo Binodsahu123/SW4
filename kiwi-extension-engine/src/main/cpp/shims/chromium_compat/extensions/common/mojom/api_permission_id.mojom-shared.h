@@ -1,0 +1,32 @@
+#pragma once
+namespace extensions::mojom {
+enum class APIPermissionID {
+  kInvalid = 0,
+  kBackground,
+  kWebRequest,
+  kTransientBackground,
+  kActiveTab,
+  kAlarms,
+  kBookmarks,
+  kBrowsingData,
+  kContentSettings,
+  kContextMenus,
+  kCookies,
+  kDebugger,
+  kDeclarativeNetRequest,
+  kDownloads,
+  kHistory,
+  kManagement,
+  kNotifications,
+  kOffscreen,
+  kProxy,
+  kScripting,
+  kSearch,
+  kSidePanel,
+  kStorage,
+  kTab,
+  kUnlimitedStorage,
+  kWebNavigation,
+  kMaxValue = kWebNavigation,
+};
+}  // namespace extensions::mojom

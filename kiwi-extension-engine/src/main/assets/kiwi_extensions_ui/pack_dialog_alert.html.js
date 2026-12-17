@@ -1,0 +1,26 @@
+import {html} from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+export function getTemplate() {
+  return html`<style include="cr-shared-style">
+  .body {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+</style>
+
+<cr-dialog id="dialog" close-text="close">
+  <div class="title" slot="title">[[title_]]</div>
+  <!-- No whitespace or new-lines allowed within the div.body tag. -->
+  <div class="body" slot="body">[[model.message]]</div>
+  <div class="button-container" slot="button-container">
+    <cr-button class$="[[getCancelButtonClass_(confirmLabel_)]]"
+        on-click="onCancelTap_" hidden="[[!cancelLabel_]]">
+      [[cancelLabel_]]
+    </cr-button>
+    <cr-button class="action-button" on-click="onConfirmTap_"
+        hidden="[[!confirmLabel_]]">
+      [[confirmLabel_]]
+    </cr-button>
+  </div>
+</cr-dialog>
+`;
+}

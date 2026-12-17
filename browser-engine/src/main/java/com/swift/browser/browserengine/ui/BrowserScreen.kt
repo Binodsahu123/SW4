@@ -2052,6 +2052,16 @@ fun BrowserScreen(
                                             )
 
                                             DropdownMenuItem(
+                                                text = { Text("Kiwi Extensions") },
+                                                leadingIcon = { Icon(Icons.Default.Extension, contentDescription = null, tint = Color(0xFF10B981)) },
+                                                onClick = {
+                                                    launchMenuAction {
+                                                        com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).openManagerUi()
+                                                    }
+                                                }
+                                            )
+
+                                            DropdownMenuItem(
                                                 text = {
                                                     val cnt = remember(activeTab.id, adBlockTabVersion) { adBlockEngine.getBlockedCountForTab(activeTab.id) }
                                                     Text("Brave AdBlock (${cnt} blocked)")
@@ -2560,6 +2570,15 @@ fun BrowserScreen(
 
         // Extension Engine UI Overlay Host
         com.swift.browser.extensionengine.ui.ExtensionEngineUi(api = extensionApi)
+
+        // Standalone Kiwi Extension Engine WebUI Host
+        val kiwiExtensionEngine = remember(context) {
+            com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
+        }
+        com.swift.browser.kiwiextension.ui.KiwiExtensionsManagerSheet(
+            engine = kiwiExtensionEngine,
+            onDismiss = { kiwiExtensionEngine.closeManagerUi() }
+        )
 
         // Extensions Dialog
         ExtensionsManagementDialog(

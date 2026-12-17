@@ -200,6 +200,7 @@ dependencies {
   implementation(project(":tab-engine"))
   implementation(project(":search-engine"))
   implementation(project(":extension-engine"))
+  implementation(project(":kiwi-extension-engine"))
   implementation(project(":permission-engine"))
   implementation(project(":translate-engine"))
   implementation(project(":notification-engine"))

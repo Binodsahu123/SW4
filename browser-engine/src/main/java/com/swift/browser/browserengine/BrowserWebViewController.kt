@@ -402,6 +402,10 @@ class BrowserWebViewController(
                     view: WebView?,
                     request: WebResourceRequest?
                 ): WebResourceResponse? {
+                    if (request != null) {
+                        com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
+                            .shouldInterceptRequest(request, getTab(tabId)?.url ?: "")?.let { return it }
+                    }
                     val result = callbackEngine.shouldInterceptRequest(
                         context = context,
                         view = view,
@@ -517,6 +521,7 @@ class BrowserWebViewController(
                         try {
                             val isPrivate = getTab(tabId)?.isPrivate ?: false
                             com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).onPageCommitVisible(view, url, tabId, isPrivate)
+                            com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).onPageCommitVisible(view, url)
                         } catch (e: Exception) {
                             e.printStackTrace()
                         }
@@ -549,6 +554,7 @@ class BrowserWebViewController(
                         try {
                             val isPrivate = getTab(tabId)?.isPrivate ?: false
                             com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).onPageFinished(view, url, tabId, isPrivate)
+                            com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).onPageFinished(view, url)
                         } catch (e: Exception) {
                             e.printStackTrace()
                         }
