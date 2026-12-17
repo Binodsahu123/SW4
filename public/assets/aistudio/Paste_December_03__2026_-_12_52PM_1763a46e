@@ -1,0 +1,1387 @@
+MASTER PROMPT — SWIFT BROWSER
+
+COMPLETE HISTORY ENGINE + BOOKMARK ENGINE + CHROME-LEVEL DOWNLOAD ENGINE AUDIT, RESEARCH, REPAIR AND OPTIMIZATION
+
+You are acting as a Principal Android Browser Engineer, Chromium Architecture Engineer, Kotlin/Java Specialist, Download Engine Engineer, Database Engineer, Android Storage Specialist and Performance Optimization Expert.
+
+Your task is to audit, repair, upgrade and production-harden the EXISTING Swift Browser project.
+
+The browser already exists. This is NOT a request to create a new browser.
+
+The three major broken systems are:
+
+1. Browser History Engine
+2. Bookmark Engine
+3. Download Engine
+
+All three currently have serious functional problems. Browser history does not reliably save visited websites, bookmarks are not displayed or persisted correctly, and downloads do not properly show progress, pause/resume, speed, destination or file management.
+
+Your objective is to make all three systems genuinely functional, reliable, persistent, fast and production-ready, using Chromium's open-source architecture as the main engineering reference.
+
+==================================================
+PART 0 — NON-NEGOTIABLE PROJECT RULES
+
+1. DO NOT create a new browser.
+2. DO NOT rebuild the complete application.
+3. DO NOT replace the existing browser architecture.
+4. DO NOT remove existing browser functionality.
+5. DO NOT rewrite unrelated modules.
+6. DO NOT introduce duplicate History, Bookmark or Download engines.
+7. DO NOT create fake implementations or placeholder functionality.
+8. DO NOT claim that a feature works unless the actual implementation and testing prove it.
+9. Preserve existing screens, navigation, design language and working functionality wherever possible.
+10. Reuse existing repositories, databases, ViewModels, services, browser sessions, WebView clients and download infrastructure where appropriate.
+11. Inspect the current Gradle setup and dependency versions before introducing dependencies.
+12. Do not perform unnecessary dependency upgrades.
+13. Do not delete user data or perform destructive database migrations.
+14. Preserve existing settings and user preferences.
+15. All database operations, network operations and file operations must remain off the Android main thread.
+16. Maintain compatibility with the project's actual minSdk, targetSdk, compileSdk and supported Android devices.
+17. No unrelated VPN, extension, AI, ad-blocking, DevTools or browser-core modifications unless a narrowly necessary integration is demonstrated and documented.
+
+Permitted modification scope:
+
+- Existing History module and its directly related UI.
+- Existing Bookmark module and its directly related UI.
+- Existing Download module and its directly related UI.
+- Directly related database entities, DAOs, migrations and repositories.
+- Directly related settings and ViewModels.
+- Necessary browser navigation callbacks and download listeners.
+- Necessary Android manifest, permissions and storage integration.
+- Necessary build configuration changes directly related to these features.
+
+First inspect the actual project and determine the exact module and file boundaries.
+
+==================================================
+PART 1 — COMPLETE READ-ONLY SOURCE CODE AUDIT
+
+IMPORTANT: DO NOT MODIFY ANY FILE IN THIS PART.
+
+First perform a complete audit of the existing implementation.
+
+Inspect the entire relevant source code, not just screen files.
+
+A. HISTORY ENGINE AUDIT
+
+Identify and inspect:
+
+- HistoryEngine
+- HistoryRepository
+- HistoryDatabase
+- HistoryDao
+- HistoryEntity
+- HistoryViewModel
+- HistoryScreen
+- HistoryActivity or equivalent
+- Browser navigation listeners
+- WebViewClient
+- WebChromeClient
+- Tab manager
+- Navigation/session restoration
+- History settings
+- Database initialization
+- Database migrations
+
+Find exactly why visited pages are not appearing in History.
+
+Check:
+
+- Is the history database initialized?
+- Is the correct DAO being used?
+- Are navigation callbacks connected to the repository?
+- Is history data saved after navigation?
+- Does the database transaction actually commit?
+- Is the UI observing the correct database?
+- Is the ViewModel using the correct repository?
+- Is the history list observing updates?
+- Are exceptions silently ignored?
+- Is there a mismatch between browser tabs and the history engine?
+- Is history accidentally cleared during app initialization?
+- Are existing migrations broken?
+- Is the current code saving only some types of navigation?
+- Is the history screen reading an outdated or incorrect data source?
+
+Inspect all read/write paths.
+
+B. BOOKMARK ENGINE AUDIT
+
+Inspect:
+
+- BookmarkEngine
+- BookmarkManager
+- BookmarkRepository
+- BookmarkDatabase
+- BookmarkDao
+- BookmarkEntity
+- BookmarkViewModel
+- BookmarkScreen
+- Bookmark folders
+- Current-page bookmark action
+- Bookmark icon/star action
+- Favicon retrieval
+- Favicon cache
+- Browser tab/page integration
+- Settings integration
+
+Identify why saved bookmarks are not visible.
+
+Check:
+
+- Does the save operation actually insert a database record?
+- Is the insert performed asynchronously but the UI never updated?
+- Is the correct folder ID used?
+- Is the bookmark ID stable?
+- Are folders and child records linked correctly?
+- Are saved favicons retained?
+- Are bookmarked URLs lost after restart?
+- Are title and URL fields mapped correctly?
+- Are duplicate bookmarks handled consistently?
+- Are bookmark changes observed by the UI?
+- Do existing bookmarks survive migrations?
+
+C. DOWNLOAD ENGINE AUDIT
+
+Inspect:
+
+- DownloadEngine
+- DownloadManager
+- DownloadRepository
+- DownloadDatabase
+- DownloadDao
+- DownloadEntity
+- DownloadViewModel
+- DownloadService
+- DownloadWorker
+- DownloadListener
+- WebView DownloadListener
+- Network client
+- File storage manager
+- Notification manager
+- Download settings
+- In-app video/player integration
+- File opener and external intent handling
+
+Identify exactly why:
+
+- Downloads are not reliably saved.
+- Progress is not displayed.
+- Pause/resume does not work.
+- Download destination is unknown.
+- Download speed is missing.
+- Files do not appear in the download list.
+- Completed files cannot be opened reliably.
+- Failed downloads are not properly recoverable.
+- Large downloads may be interrupted.
+- Existing download records disappear after app restart.
+
+D. EXISTING DATA AUDIT
+
+Before changing database schemas, inspect:
+
+- Current database versions.
+- Existing user records.
+- Existing download files.
+- Bookmark folder structures.
+- History records.
+- Settings stored in SharedPreferences/DataStore.
+- Migration paths.
+
+Never destroy existing user data to make a test pass.
+
+E. AUDIT REPORT
+
+Produce a table with:
+
+Module | File/Class | Current Implementation | Actual Problem | Evidence | Severity | Required Fix
+
+Classify each feature as:
+
+- FULLY WORKING
+- PARTIALLY WORKING
+- BROKEN
+- NOT IMPLEMENTED
+- PLACEHOLDER
+- DISCONNECTED FROM UI
+
+Include exact file paths, class names, method names and relevant line references.
+
+Also map the actual data flow:
+
+Browser UI → Listener → Engine → Repository → DAO → Database → ViewModel → UI
+
+Do not proceed by guessing.
+
+After completing the read-only audit, continue with the research and implementation phases below. Do not stop after producing a superficial audit report.
+
+==================================================
+PART 2 — RESEARCH CHROMIUM OPEN-SOURCE ARCHITECTURE
+
+Research the latest available Chromium source before designing the replacements.
+
+Use official Chromium source:
+
+https://chromium.googlesource.com/chromium/src/
+
+Relevant reference areas:
+
+HISTORY:
+https://chromium.googlesource.com/chromium/src/+/main/components/history/
+
+BOOKMARKS:
+https://chromium.googlesource.com/chromium/src/+/main/components/bookmarks/
+
+FAVICONS:
+https://chromium.googlesource.com/chromium/src/+/main/components/favicon/
+
+DOWNLOAD:
+https://chromium.googlesource.com/chromium/src/+/main/components/download/
+
+PARALLEL DOWNLOAD:
+https://chromium.googlesource.com/chromium/src/+/main/components/download/internal/common/parallel_download_job.cc
+
+Research the following:
+
+1. Chromium's HistoryDatabase and VisitDatabase architecture.
+2. URL records and individual visit records.
+3. History expiration and deletion behavior.
+4. Favicon database and URL-to-icon mappings.
+5. BookmarkModel and BookmarkNode architecture.
+6. Bookmark folder hierarchy and observer notifications.
+7. Bookmark persistence and migration.
+8. DownloadItem lifecycle.
+9. Download progress and received-byte tracking.
+10. Interrupted download recovery.
+11. Pause and resume handling.
+12. Parallel download implementation.
+13. Range requests and Content-Range validation.
+14. ETag and Last-Modified validation.
+15. File integrity and content-length verification.
+16. Download scheduling and concurrency limits.
+
+Important:
+
+Do not blindly copy Chromium's entire C++ codebase into this Android project.
+
+Chromium's internal modules have dependencies on its own base, SQL, networking and other infrastructure. Use its architecture and verified algorithms as a reference, then implement them correctly within the existing Swift Browser technology stack.
+
+Respect Chromium's BSD license and preserve attribution/license notices for any code legitimately derived from it.
+
+Also inspect the latest official Android documentation:
+
+Storage Access Framework:
+https://developer.android.com/training/data-storage/shared/documents-files
+
+MediaStore:
+https://developer.android.com/training/data-storage/shared/media
+
+Long-running downloads:
+https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running
+
+Foreground services:
+https://developer.android.com/develop/background-work/services/fgs/service-types
+
+Android storage restrictions:
+https://developer.android.com/about/versions/11/privacy/storage
+
+HTTP range request standard:
+https://www.rfc-editor.org/rfc/rfc9110.html
+
+Check the current documentation against the actual minSdk/targetSdk and supported Android releases in the project. Do not rely on outdated storage permissions or old Android background execution assumptions.
+
+==================================================
+PART 3 — BUILD A PROPER HISTORY ENGINE
+
+The History Engine must work like a serious Chromium-based browser history system.
+
+A. AUTOMATIC HISTORY CAPTURE
+
+Whenever the user successfully navigates to a website, save the visit.
+
+Capture:
+
+- Page title.
+- Full URL.
+- Normalized domain.
+- Visit timestamp.
+- Favicon.
+- Tab/session identifier where appropriate.
+- Navigation source/type.
+- Final destination URL after redirects.
+- Visit sequence and relevant redirect metadata.
+- Page visit count.
+- Last visit time.
+
+Use the existing browser navigation architecture.
+
+For WebView, audit and use the appropriate callbacks, including:
+
+- WebViewClient.onPageStarted()
+- WebViewClient.onPageFinished()
+- WebViewClient.doUpdateVisitedHistory()
+- WebChromeClient.onReceivedTitle()
+- WebChromeClient.onReceivedIcon()
+
+Do not blindly create multiple history entries from the same navigation.
+
+Handle:
+
+- Normal navigation.
+- Redirects.
+- Reloads.
+- Back navigation.
+- Forward navigation.
+- New tabs.
+- Restored tabs.
+- Same-document navigation and SPA navigation where detectable.
+- Search results pages.
+- Multiple browser tabs.
+- Failed navigation.
+- Internal browser pages.
+- Private/incognito browsing.
+
+Do not add subresources, image requests or scripts as separate browser visits.
+
+Do not save private/incognito navigation in normal history.
+
+A successful page navigation must remain available in history after:
+
+- Closing its tab.
+- Closing the app.
+- Restarting the app.
+- Reopening the browser.
+
+B. HISTORY DATABASE
+
+Create or repair a properly normalized, persistent history database.
+
+Use the existing Room/SQLite architecture if appropriate.
+
+Separate URL-level information from individual visit-level information where required.
+
+Support:
+
+- Unique persistent visit IDs.
+- URL indexing.
+- Visit timestamps.
+- Page title updates.
+- Visit counts.
+- Last-visited timestamps.
+- Favicon mapping.
+- Transaction-safe writes.
+- Efficient pagination.
+- Database migrations.
+- Data integrity checks.
+
+Never perform synchronous database work on the UI thread.
+
+Do not use destructive database fallback migrations.
+
+C. HISTORY SCREEN
+
+Implement a professional History screen.
+
+Display entries individually, line by line.
+
+Every row should show:
+
+- Website favicon.
+- Website title.
+- Domain or URL.
+- Visit date/time.
+- Relevant visit information.
+
+Group records by date:
+
+- Today.
+- Yesterday.
+- Earlier this week.
+- Earlier.
+- Older dates.
+
+Provide:
+
+- Search by website name.
+- Search by URL/domain.
+- Date filtering.
+- Recent history.
+- Individual record deletion.
+- Multi-select deletion.
+- Delete all history.
+- Date-range deletion.
+- Select all.
+- Clear browsing data.
+- Open a history item.
+- Open history item in a new tab.
+
+After deleting a history entry, it must disappear immediately from the UI and database.
+
+Deleting history must not accidentally delete a saved bookmark.
+
+Keep downloads/history deletion controls separate, with explicit user choice.
+
+D. HISTORY SETTINGS
+
+Add a dedicated History settings section.
+
+Include:
+
+- History management.
+- Clear history.
+- Clear history by time range.
+- Automatic retention options, if supported.
+- Optional clear-on-exit behavior.
+- Search/history display behavior.
+
+Settings must actually connect to the History Engine.
+
+==================================================
+PART 4 — BUILD A PROFESSIONAL BOOKMARK ENGINE
+
+The Bookmark Engine must be persistent, responsive and fully functional.
+
+A. AUTOMATIC BOOKMARK SAVING
+
+When the user taps the bookmark/star action:
+
+- Save the current page.
+- Capture the current title.
+- Capture the current URL.
+- Save the favicon.
+- Save creation date.
+- Save modification date.
+- Save selected folder.
+- Generate a stable bookmark ID.
+
+The saved bookmark must immediately appear in the Bookmark screen.
+
+Never show a successful save message unless the database operation succeeds.
+
+B. BOOKMARK FAVICON SYSTEM
+
+Every bookmark should display the website's actual favicon where available.
+
+Implement:
+
+1. Favicon discovery.
+2. WebView-provided page icons.
+3. Website favicon URL fallback.
+4. Async icon downloading where appropriate.
+5. Local favicon caching.
+6. Persistent URL-to-favicon mapping.
+7. Cache invalidation.
+8. Default fallback icons.
+
+Never block bookmark list rendering while waiting for favicon downloads.
+
+Never use one generic icon for all websites when an actual favicon exists.
+
+If a favicon is unavailable, use a deterministic fallback icon based on the website domain.
+
+C. BOOKMARK FOLDER MANAGEMENT
+
+Support:
+
+- Mobile Bookmarks.
+- Bookmarks Bar.
+- Other Bookmarks.
+- User-created folders.
+- Nested folders.
+
+Users must be able to:
+
+- Create folders.
+- Rename folders.
+- Delete folders.
+- Move bookmarks.
+- Copy bookmarks.
+- Reorder bookmarks.
+- Change bookmark titles.
+- Edit bookmark URLs.
+- Move multiple bookmarks.
+- Delete individual bookmarks.
+- Delete multiple bookmarks.
+- Search all bookmarks.
+- Select multiple items.
+- Open a bookmark in the current tab.
+- Open a bookmark in a new tab.
+
+Deleting a folder must have a clear confirmation and predictable child-bookmark behavior.
+
+Maintain folder relationships and ordering after restart.
+
+D. BOOKMARK SCREEN
+
+Show bookmarks line by line with:
+
+- Actual site favicon.
+- Page title.
+- Website URL/domain.
+- Folder name where appropriate.
+- Context menu.
+- Edit action.
+- Delete action.
+- Move action.
+- Open action.
+
+Use a clean professional browser-style UI.
+
+Ensure all saved bookmarks are visible immediately after saving and remain visible after app restart.
+
+E. BOOKMARK IMPORT/EXPORT
+
+Audit the feasibility of:
+
+- Import bookmarks from an HTML bookmark file.
+- Export bookmarks to standard Netscape Bookmark HTML format.
+- Preserve folder hierarchy.
+- Preserve titles and URLs.
+
+Do not silently lose bookmarks during import/export.
+
+F. BOOKMARK SETTINGS
+
+Add dedicated settings:
+
+- Default bookmark folder.
+- Default sorting order.
+- Alphabetical sorting.
+- Recently added sorting.
+- Folder display options.
+- Import bookmarks.
+- Export bookmarks.
+- Bookmark data backup/restore.
+
+All settings must actually work.
+
+==================================================
+PART 5 — BUILD A PRODUCTION-GRADE DOWNLOAD ENGINE
+
+This is the highest-priority performance module.
+
+The existing download implementation must be audited and repaired before any replacement is considered.
+
+The target is strong Chromium-class download functionality, not a fake UI.
+
+A. AUTOMATIC DOWNLOAD DETECTION
+
+Correctly detect downloads through:
+
+- WebView DownloadListener.
+- Direct download links.
+- Content-Disposition attachment.
+- Common file MIME types.
+- Video file downloads.
+- Audio file downloads.
+- Image downloads.
+- PDF downloads.
+- Large files.
+- Redirected downloads.
+- Authenticated downloads.
+- Browser cookies and referrer context when legitimately required.
+
+Audit special WebView cases such as blob URLs and dynamically generated downloadable files.
+
+Do not assume every download can be handled by a simple HTTP GET request.
+
+Preserve the necessary request context securely.
+
+Never log cookies, passwords, authorization tokens or sensitive headers.
+
+B. DOWNLOAD QUEUE AND STATE MACHINE
+
+Implement a reliable persistent download state machine.
+
+At minimum, support:
+
+- CREATED
+- QUEUED
+- PREPARING
+- RUNNING
+- PAUSING
+- PAUSED
+- VERIFYING
+- COMPLETED
+- FAILED
+- CANCELLED
+- INTERRUPTED
+
+The UI must always reflect the real engine state.
+
+The state must survive app restart and process death where technically possible.
+
+C. REAL-TIME DOWNLOAD INFORMATION
+
+For every download, display:
+
+- Filename.
+- File type.
+- Website/domain.
+- File icon or thumbnail.
+- Total file size.
+- Downloaded bytes.
+- Percentage completed.
+- Actual download speed.
+- Estimated remaining time.
+- Current state.
+- Destination folder.
+- Started time.
+- Completion time.
+- Error reason when failed.
+
+Progress must represent actual transferred bytes.
+
+Do not display fabricated progress or a fake 100% completion value.
+
+Update the UI smoothly without writing every tiny byte update to the database.
+
+D. PAUSE / RESUME / CANCEL / RETRY
+
+Every active download must provide appropriate controls:
+
+- Pause.
+- Resume.
+- Cancel.
+- Retry.
+- Remove from list.
+- Delete actual file.
+- Open file.
+- Open in Swift Browser.
+- Open with another application.
+- Share.
+- Show file location where supported.
+
+Important distinction:
+
+"Remove from list" must not silently delete the completed file.
+
+"Delete file" must remove the actual file after confirmation.
+
+Pause must stop the actual network transfer, not only change a UI variable.
+
+Resume must continue from the previously received bytes when the server and resource validator allow it.
+
+If resume cannot safely continue, explain why and offer a restart.
+
+E. INTERRUPTED DOWNLOAD RECOVERY
+
+Support:
+
+- Wi-Fi disconnection.
+- Mobile data disconnection.
+- Network switching.
+- App process death.
+- App restart.
+- Device reboot where allowed by Android execution policies.
+- Temporary server failure.
+- HTTP 5xx.
+- HTTP 429 and Retry-After.
+- Storage full.
+- SD card removal.
+- Permission revocation.
+- Resource changed on server.
+- Invalid or interrupted range requests.
+
+Persist transfer checkpoints and byte-range state.
+
+Use bounded retries with exponential backoff and proper cancellation.
+
+Never combine incompatible partial data.
+
+Verify final file length and any available server-provided checksum.
+
+==================================================
+PART 6 — ADVANCED 8-WAY PARALLEL DOWNLOAD ENGINE
+
+Implement an advanced adaptive parallel download engine inspired by Chromium.
+
+User must have selectable download speed modes.
+
+1. FULL SPEED — DEFAULT
+2. MEDIUM SPEED
+3. LOW / DATA SAVER
+4. AUTO MODE, if supported.
+
+Default selection must be FULL SPEED.
+
+A. FULL SPEED
+
+- Allow up to 8 simultaneous byte-range requests for one eligible file.
+- Use a bounded executor/coroutine dispatcher.
+- Do not create unlimited threads.
+- Split eligible files into non-overlapping byte ranges.
+- Track received bytes independently for each range.
+- Merge/write ranges safely.
+- Reassemble the final file without corruption.
+
+The request count must include the original request, consistent with Chromium's parallel download configuration model.
+
+B. MEDIUM SPEED
+
+- Allow up to 4 simultaneous byte-range requests.
+- Reduce unnecessary resource consumption.
+- Maintain stable download progress.
+
+C. LOW / DATA SAVER
+
+- Use 1–2 concurrent requests.
+- Reduce network and CPU load.
+- Avoid unnecessary background transfers.
+
+D. AUTO MODE
+
+Dynamically choose a safe concurrency level based on:
+
+- CPU availability.
+- Available RAM.
+- Device performance.
+- Android version.
+- Network quality.
+- Wi-Fi/mobile network.
+- Network metering.
+- Battery Saver.
+- Thermal status.
+- File size.
+- Server capability.
+- Active download count.
+- Available storage.
+
+Do not assume more threads always mean greater speed.
+
+Do not run 8-way downloads on a low-end device simply because a setting says FULL SPEED when it risks instability.
+
+The user-selected FULL SPEED mode should request the maximum eligible speed, while safety/resource limits may reduce the actual concurrency.
+
+E. HTTP RANGE VALIDATION
+
+This is mandatory.
+
+Before starting parallel downloads:
+
+1. Check whether the resource provides a reliable content length.
+2. Inspect Accept-Ranges when available.
+3. Perform a safe range capability test.
+4. Require an appropriate HTTP 206 Partial Content response for actual range requests.
+5. Validate Content-Range precisely.
+6. Verify that the returned bytes match the requested offset and length.
+7. Capture strong ETag or suitable Last-Modified validation where available.
+8. Ensure all parallel requests refer to the same resource representation.
+9. Handle redirects carefully.
+10. Preserve required authentication/cookies/referrer only when appropriate.
+
+A server may ignore Range requests and return HTTP 200.
+
+In that situation, DO NOT concatenate multiple full responses.
+
+Safely fall back to a normal single-stream download.
+
+If the resource changes between requests, do not merge different resource versions.
+
+F. CHUNK MANAGEMENT
+
+Maintain independent chunk records:
+
+- Chunk ID.
+- Start offset.
+- End offset.
+- Received bytes.
+- Current state.
+- Retry count.
+- Completion status.
+
+Ensure:
+
+- No overlapping chunks.
+- No missing ranges.
+- No duplicate byte writes.
+- Crash-safe progress persistence.
+- Safe pause/resume.
+- Correct final byte ordering.
+- File length verification.
+
+Use disk-based streaming and bounded memory buffers.
+
+Never load a complete large video into RAM.
+
+Use a temporary staging file if the final Storage Access Framework destination does not support random access or reliable seeking.
+
+G. SEPARATE DOWNLOAD CONCURRENCY SETTINGS
+
+Do not confuse:
+
+- Number of concurrent files.
+- Number of parallel range requests per file.
+
+Provide separate controls.
+
+For example:
+
+Maximum simultaneous downloads:
+1 / 2 / 3 / 5
+
+Parallel requests per eligible file:
+1 / 2 / 4 / 8
+
+Use sensible resource limits and test on real devices.
+
+==================================================
+PART 7 — DOWNLOAD STORAGE AND SD CARD SYSTEM
+
+Create a complete Download Storage Manager.
+
+The user must always know where downloaded files are saved.
+
+A. DEFAULT STORAGE FOLDERS
+
+Provide recognizable folders:
+
+General downloads:
+Download/Swift Downloads/
+
+Videos:
+Movies/Swift Videos/
+
+Use MediaStore/shared-storage APIs for public media and normal download file creation where appropriate.
+
+Make downloaded files discoverable in Android's file manager.
+
+Files must not be hidden in an undocumented application directory.
+
+B. INTERNAL STORAGE
+
+Settings must show:
+
+- Selected storage.
+- Folder location.
+- Available space.
+- Used space where available.
+- Change location action.
+- Restore default location action.
+
+C. REMOVABLE SD CARD
+
+When a removable SD card is detected:
+
+- Display an SD Card storage option.
+- Allow the user to select an eligible SD Card folder.
+- Create Swift Downloads and Swift Videos folders under the authorized location.
+- Save the selected URI.
+- Persist permitted URI access across restarts.
+- Check write access before accepting a new download.
+- Detect when the SD card becomes unavailable.
+- Show an understandable warning.
+- Never claim that a file was saved if the write actually failed.
+
+When no SD Card is present, hide or disable the unavailable option and retain internal storage.
+
+D. STORAGE ACCESS FRAMEWORK
+
+Use the modern Android Storage Access Framework correctly.
+
+Implement:
+
+- ACTION_OPEN_DOCUMENT_TREE where appropriate.
+- Persistable URI permission grants.
+- DocumentsContract operations.
+- Document provider capability checks.
+- Removable volume detection.
+- Safe handling of permission revocation.
+- Safe handling of unmounted storage.
+
+Respect Android 11+ restrictions on selecting volume roots and the Download directory.
+
+Do not assume every Android device allows the same SD Card directory selection.
+
+Do not request MANAGE_EXTERNAL_STORAGE without a documented and legitimate need. Follow current Android and Google Play policy.
+
+E. STORAGE FAILURE HANDLING
+
+Handle:
+
+- Insufficient space.
+- Storage read-only.
+- SD card disconnected.
+- URI permission revoked.
+- File-name collision.
+- Duplicate download.
+- Failed file creation.
+- Partial file cleanup.
+- Destination changed during an active download.
+
+Do not silently switch to an unknown location.
+
+If fallback to internal storage is offered, ask the user or clearly notify them.
+
+==================================================
+PART 8 — DOWNLOAD SETTINGS SCREEN
+
+Create a dedicated professional Download Engine Settings section inside existing Browser Settings.
+
+Include:
+
+1. Default download location.
+2. Internal storage selection.
+3. SD Card selection.
+4. Swift Downloads folder.
+5. Swift Videos folder.
+6. Ask where to save each file: ON/OFF.
+7. Default speed mode: FULL SPEED.
+8. Medium Speed.
+9. Low/Data Saver.
+10. Auto adaptive speed.
+11. Parallel range requests: 1/2/4/8.
+12. Maximum simultaneous files: 1/2/3/5.
+13. Wi-Fi-only downloads.
+14. Mobile data permission.
+15. Large-file warning.
+16. Background download support.
+17. Download notifications.
+18. Auto-retry after temporary failure.
+19. Resume interrupted downloads.
+20. Automatic filename collision handling.
+21. Open completed files automatically: optional.
+22. Storage usage information.
+23. Clear completed download records.
+24. Clear partial files.
+25. Restore default settings.
+
+Every control must be connected to real preferences and Download Engine behavior.
+
+Do not create decorative settings that do nothing.
+
+==================================================
+PART 9 — DOWNLOAD MANAGER UI
+
+Create a professional Downloads screen.
+
+Separate sections or tabs:
+
+- Downloading
+- Queued
+- Paused
+- Completed
+- Failed
+
+Each download must appear as an individual item.
+
+Active download rows must display:
+
+- Filename.
+- File icon/thumbnail.
+- Progress percentage.
+- Downloaded / total size.
+- Live speed.
+- Estimated remaining time.
+- Current storage destination.
+- Pause/resume/cancel actions.
+
+Completed items must display:
+
+- Filename.
+- File size.
+- File type.
+- Completion date.
+- Open action.
+- Open in Browser action.
+- Open Externally action.
+- Share action.
+- Delete action.
+
+Add:
+
+- Search downloads.
+- Filter by file type.
+- Sort by date/name/size.
+- Select multiple records.
+- Delete selected records.
+- Clear completed items.
+- Retry failed items.
+
+Never remove the actual downloaded file just because the user removes its row from the list.
+
+==================================================
+PART 10 — OPEN FILES INSIDE SWIFT BROWSER
+
+Downloaded files should be accessible directly from the browser.
+
+For compatible file types, provide Open in Swift Browser.
+
+Reuse existing browser/media functionality where available.
+
+Support suitable internal viewing/playback for:
+
+- PDF.
+- Images.
+- Audio.
+- Video.
+- Text documents.
+- Other formats already supported by the application.
+
+For file types not supported internally, provide Open with another app.
+
+Use safe content:// URI sharing with correct URI permissions.
+
+Do not expose unrestricted file:// access.
+
+Do not grant arbitrary filesystem access to website JavaScript.
+
+Do not assume every file format can be previewed internally.
+
+The UI must clearly distinguish:
+
+- Open in Browser.
+- Open in External App.
+- Share.
+- Show Location.
+- Delete.
+
+For video playback, reuse the existing browser video/player module instead of creating a duplicate player without necessity.
+
+==================================================
+PART 11 — CROSS-ANDROID DEVICE COMPATIBILITY
+
+Inspect the project's real minSdk, targetSdk, compileSdk and supported ABI/device requirements.
+
+Research official Android documentation for the relevant releases.
+
+Test on the project's minimum supported Android release and current supported releases.
+
+Account for relevant changes in:
+
+- Scoped storage.
+- MediaStore.
+- Storage Access Framework.
+- Removable SD Card access.
+- Runtime permissions.
+- Foreground service types.
+- Background execution.
+- Notification permission.
+- Doze and battery optimization.
+- Long-running transfer jobs.
+- Android 14+ foreground service requirements.
+- Android 15+ dataSync foreground service restrictions.
+- Android 16+ user-initiated transfer guidance where applicable.
+- Current Android release compatibility.
+
+Choose the correct download execution strategy based on current official Android requirements.
+
+Do not blindly assume WorkManager, DownloadManager or an ordinary foreground service is always the correct solution.
+
+Where a user-started long-running download requires a particular execution model, use the currently supported Android mechanism.
+
+Test device classes:
+
+LOW-END DEVICES:
+
+- Limited CPU.
+- Limited RAM.
+- Slow storage.
+- Older Android.
+- Low-end networking.
+
+MID-RANGE DEVICES:
+
+- Average RAM and CPU.
+- Typical Wi-Fi and mobile networks.
+- Moderate storage speed.
+
+HIGH-END DEVICES:
+
+- More CPU/RAM.
+- Fast UFS storage.
+- High-speed Wi-Fi/mobile networks.
+
+Also test common OEM power-management behavior where hardware is available.
+
+Do not hardcode the same thread count for every device.
+
+Use actual measurements and bounded adaptive resource usage.
+
+==================================================
+PART 12 — PERFORMANCE OPTIMIZATION
+
+History:
+
+- Fast initial database load.
+- Indexed queries.
+- Pagination for large history databases.
+- No unnecessary full-table scans.
+- No blocking favicon downloads.
+- Debounced search.
+- Responsive scrolling.
+
+Bookmarks:
+
+- Immediate UI update after successful persistence.
+- Efficient favicon caching.
+- Fast folder navigation.
+- Stable ordering.
+- Avoid repeated database reads for every row.
+- Lazy rendering for large bookmark collections.
+
+Downloads:
+
+- Streaming file I/O.
+- Efficient network buffering.
+- Bounded concurrency.
+- Low-memory operation.
+- Accurate speed calculation.
+- Smooth progress updates.
+- Safe retry and resume.
+- Minimal database-write overhead.
+- No main-thread disk I/O.
+- No excessive background wakeups.
+
+Benchmark using actual download test servers and reproducible file sizes.
+
+Measure:
+
+- Single-stream throughput.
+- Two-request throughput.
+- Four-request throughput.
+- Eight-request throughput.
+- CPU usage.
+- RAM use.
+- Battery impact.
+- Thermal behavior.
+- File integrity.
+- Pause/resume recovery time.
+
+Do not claim eight-thread downloading is faster unless benchmarks demonstrate a real improvement.
+
+==================================================
+PART 13 — COMPLETE TESTING
+
+A. HISTORY TESTS
+
+Verify:
+
+1. Open a website.
+2. Visit multiple websites.
+3. Navigate through redirects.
+4. Reload a page.
+5. Use back and forward.
+6. Open new tabs.
+7. Close tabs.
+8. Restart the browser.
+9. Search history.
+10. Delete one history record.
+11. Delete multiple records.
+12. Clear all history.
+13. Clear a date range.
+14. Browse in Incognito.
+15. Verify private visits do not enter regular history.
+16. Verify bookmarks survive history deletion.
+
+B. BOOKMARK TESTS
+
+Verify:
+
+1. Save the current page.
+2. Immediately find it in bookmarks.
+3. Verify its actual favicon.
+4. Edit the title.
+5. Edit the URL.
+6. Create folders.
+7. Move bookmarks.
+8. Reorder bookmarks.
+9. Delete one bookmark.
+10. Delete a folder.
+11. Restart the app.
+12. Verify everything persists.
+13. Test duplicate URLs.
+14. Test missing favicon.
+15. Test bookmark import/export.
+16. Test database migration without losing records.
+
+C. DOWNLOAD TESTS
+
+Create a controlled HTTP test server that supports:
+
+- Normal HTTP 200 downloads.
+- Valid HTTP 206 range downloads.
+- Servers that ignore Range.
+- Invalid Content-Range.
+- HTTP 416.
+- HTTP 429.
+- Temporary 5xx failures.
+- Redirects.
+- Content-Disposition filenames.
+- Unknown content length.
+- Strong ETag.
+- Weak ETag.
+- Last-Modified changes.
+- Cookie-protected downloads.
+- Interrupted connections.
+
+Test:
+
+1. Small file download.
+2. Large file download.
+3. Video download.
+4. PDF download.
+5. Audio download.
+6. Image download.
+7. Unknown file type.
+8. Eight-range download.
+9. Single-stream fallback.
+10. Pause.
+11. Resume.
+12. Cancel.
+13. Retry.
+14. Restart app while downloading.
+15. Network disconnect.
+16. Wi-Fi to mobile switch.
+17. Storage full.
+18. SD card removal.
+19. URI permission revocation.
+20. Duplicate filenames.
+21. File opens in Swift Browser.
+22. File opens externally.
+23. Remove row without deleting file.
+24. Delete actual file.
+
+Verify that the completed file is byte-for-byte correct.
+
+D. DATABASE AND PERFORMANCE TESTS
+
+Test:
+
+- Large history volume.
+- Thousands of bookmarks.
+- Multiple simultaneous downloads.
+- Database recovery.
+- Database migrations.
+- UI responsiveness.
+- Memory leaks.
+- Crash recovery.
+- Background execution.
+- Storage permission changes.
+
+==================================================
+PART 14 — REQUIRED FINAL DELIVERABLES
+
+After implementation, provide a detailed report.
+
+1. Initial audit findings.
+2. Exact root causes of broken History.
+3. Exact root causes of broken Bookmarks.
+4. Exact root causes of broken Downloads.
+5. Chromium architecture findings.
+6. Android compatibility research.
+7. Files changed.
+8. Files added.
+9. Database migrations.
+10. New settings.
+11. History implementation details.
+12. Bookmark implementation details.
+13. Download implementation details.
+14. Parallel download algorithm.
+15. Storage and SD Card implementation.
+16. Android device compatibility results.
+17. Test cases executed.
+18. Test results.
+19. Build results.
+20. Remaining limitations.
+
+Provide these metrics based on actual evidence:
+
+- History completion percentage.
+- Bookmark completion percentage.
+- Download completion percentage.
+- Parallel download reliability.
+- Pause/resume reliability.
+- SD Card compatibility.
+- Database migration reliability.
+- Android compatibility.
+
+Do not fabricate completion percentages.
+
+Show:
+
+- Exact build commands.
+- Exact tests executed.
+- Test output.
+- Remaining failures.
+- Any unresolved blocker.
+
+Before finishing:
+
+- Run git status.
+- Inspect git diff.
+- Confirm unrelated modules were not changed.
+- Confirm no secrets or credentials were introduced.
+- Confirm no destructive migrations exist.
+- Confirm no existing user data was silently deleted.
+
+==================================================
+FINAL ACCEPTANCE CONDITIONS
+
+The task is NOT complete until all of these are genuinely working:
+
+[ ] Visited websites appear in History automatically.
+
+[ ] History survives app restart.
+
+[ ] History search and date filters work.
+
+[ ] Individual and bulk history deletion work.
+
+[ ] Incognito browsing does not enter normal history.
+
+[ ] Saved bookmarks appear immediately.
+
+[ ] Bookmarks survive app restart.
+
+[ ] Actual website favicons are displayed where available.
+
+[ ] Bookmark folder operations work.
+
+[ ] Bookmark edit, move and delete work.
+
+[ ] Download destination is visible and predictable.
+
+[ ] Download progress, percentage, speed and ETA are real.
+
+[ ] Pause actually pauses the transfer.
+
+[ ] Resume safely continues supported downloads.
+
+[ ] Cancel stops network activity.
+
+[ ] Retry recovers eligible failed downloads.
+
+[ ] Up to eight parallel range requests work when supported.
+
+[ ] Unsupported servers fall back to a correct single-stream download.
+
+[ ] Final files pass integrity and length verification.
+
+[ ] Full Speed, Medium Speed and Low Speed settings work.
+
+[ ] Download settings control actual engine behavior.
+
+[ ] Internal storage works.
+
+[ ] Removable SD Card works on supported devices with user-granted access.
+
+[ ] Completed files can open in Swift Browser where supported.
+
+[ ] Completed files can open in external apps.
+
+[ ] Download row removal and actual file deletion are separate operations.
+
+[ ] All relevant tests and builds pass.
+
+FINAL INSTRUCTION:
+
+First audit the existing implementation. Then research Chromium and current Android requirements. Then repair the actual code and verify every feature.
+
+Do not merely redesign the UI.
+
+Do not simply add new buttons.
+
+Do not leave placeholder functions.
+
+Do not replace the entire browser.
+
+The final result must be a real, persistent, reliable, high-performance History Engine, Bookmark Engine and Download Engine integrated into the existing Swift Browser architecture.

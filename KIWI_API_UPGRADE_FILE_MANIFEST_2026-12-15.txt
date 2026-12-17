@@ -1,0 +1,55 @@
+KIWI API UPGRADE FILE MANIFEST — 15 DECEMBER 2026
+Baseline: SwiftBrowser-updated-20261215.zip
+Modified existing files: 42
+Added files: 5
+
+[MODIFIED]
+browser-engine/src/main/java/com/swift/browser/browserengine/BrowserModels.kt
+browser-engine/src/main/java/com/swift/browser/browserengine/BrowserWebViewController.kt
+browser-engine/src/main/java/com/swift/browser/browserengine/BrowserWebViewSettings.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ChromeCoreApiCoverage.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ContentScriptManager.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionAdvancedApiCapabilityMatrix.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionBrowsingDataAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionCapabilityMatrix.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionContentSettingsAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionCookieAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionDebuggerEngine.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionEngineApi.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionEngineImpl.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionJsBridgeRouter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionPlatformApisAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionPrivacyAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionRealApiSurface.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionScriptingAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionTabGroupsAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionTabsAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionWindowsAdapter.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/RuntimeBridge.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ServiceWorkerLifecycleManager.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/V8ServiceWorkerBackend.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/ui/DeveloperConsolePanel.kt
+extension-engine/src/test/java/com/swift/browser/extensionengine/ContentScriptExecutionTest.kt
+extension-engine/src/test/java/com/swift/browser/extensionengine/ExtensionServiceWorkerRuntimeTest.kt
+extension-engine/src/test/java/com/swift/browser/extensionengine/FreezeAndMv3FixesTest.kt
+extension-engine/src/test/java/com/swift/browser/extensionengine/KiwiPermissionsLiveSyncTest.kt
+extension-v8-runtime/src/main/cpp/v8_context.cpp
+extension-v8-runtime/src/main/cpp/v8_runtime.cpp
+extension-v8-runtime/src/main/java/com/swift/browser/extensionv8/RemoteV8WorkerClient.kt
+extension-v8-runtime/src/main/java/com/swift/browser/extensionv8/V8WorkerBootstrap.kt
+extension-v8-runtime/src/main/java/com/swift/browser/extensionv8/V8WorkerProcessService.kt
+extension-v8-runtime/src/test/java/com/swift/browser/extensionv8/V8ServiceWorkerFixesVerificationTest.kt
+tab-engine/src/main/java/com/swift/browser/tabengine/api/TabEngineApi.kt
+tab-engine/src/main/java/com/swift/browser/tabengine/engine/TabEngine.kt
+tab-engine/src/main/java/com/swift/browser/tabengine/engine/TabGroupEngine.kt
+tab-engine/src/main/java/com/swift/browser/tabengine/model/TabModel.kt
+tab-engine/src/main/java/com/swift/browser/tabengine/repository/TabRepository.kt
+tab-engine/src/test/java/com/swift/browser/tabengine/PrivateTabEngineTest.kt
+tab-engine/src/test/java/com/swift/browser/tabengine/TabEngineTest.kt
+
+[ADDED]
+SWIFT_BROWSER_EXTENSION_RUNTIME_FIXES_2026-12-15.md
+extension-engine/src/main/java/com/swift/browser/extensionengine/ExtensionApiMethodSupportCatalog.kt
+extension-engine/src/main/java/com/swift/browser/extensionengine/TabGroupIdMapper.kt
+extension-engine/src/test/java/com/swift/browser/extensionengine/ExtensionApiMethodSupportCatalogTest.kt
+extension-engine/src/test/java/com/swift/browser/extensionengine/TabGroupIdMapperTest.kt
