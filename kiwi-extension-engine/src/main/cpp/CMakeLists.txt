@@ -13,32 +13,32 @@ add_library(kiwi_extension_core SHARED
     kiwi_ui_action_store.cpp
     kiwi_api_router.cpp
     kiwi_content_scripts.cpp
-    ../../upstream/kiwi-src-next/extensions/common/constants.cc
-    ../../upstream/kiwi-src-next/extensions/common/error_utils.cc
-    ../../upstream/kiwi-src-next/extensions/common/extension_urls.cc
-    ../../upstream/kiwi-src-next/extensions/common/csp_validator.cc
-    ../../upstream/kiwi-src-next/extensions/common/url_pattern.cc
-    ../../upstream/kiwi-src-next/extensions/common/url_pattern_set.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_constants.cc
-    ../../upstream/kiwi-src-next/extensions/common/user_script.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/incognito_info.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/default_locale_handler.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/options_page_info.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/background_info.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/web_accessible_resources_info.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/csp_info.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/content_scripts_handler.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/extension_action_handler.cc
-    ../../upstream/kiwi-src-next/extensions/common/manifest_handlers/externally_connectable.cc
-    ../../upstream/kiwi-src-next/extensions/common/view_type_util.cc
-    ../../upstream/kiwi-src-next/extensions/common/install_warning.cc
-    ../../upstream/kiwi-src-next/extensions/browser/extension_registry.cc
+    ../../../upstream/kiwi-src-next/extensions/common/constants.cc
+    ../../../upstream/kiwi-src-next/extensions/common/error_utils.cc
+    ../../../upstream/kiwi-src-next/extensions/common/extension_urls.cc
+    ../../../upstream/kiwi-src-next/extensions/common/csp_validator.cc
+    ../../../upstream/kiwi-src-next/extensions/common/url_pattern.cc
+    ../../../upstream/kiwi-src-next/extensions/common/url_pattern_set.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_constants.cc
+    ../../../upstream/kiwi-src-next/extensions/common/user_script.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/incognito_info.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/default_locale_handler.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/options_page_info.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/background_info.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/web_accessible_resources_info.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/csp_info.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/content_scripts_handler.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/extension_action_handler.cc
+    ../../../upstream/kiwi-src-next/extensions/common/manifest_handlers/externally_connectable.cc
+    ../../../upstream/kiwi-src-next/extensions/common/view_type_util.cc
+    ../../../upstream/kiwi-src-next/extensions/common/install_warning.cc
+    ../../../upstream/kiwi-src-next/extensions/browser/extension_registry.cc
     kiwi_extension_core_jni.cpp
 )
 
 target_include_directories(kiwi_extension_core PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
-    ${CMAKE_CURRENT_LIST_DIR}/../../upstream/kiwi-src-next
+    ${CMAKE_CURRENT_LIST_DIR}/../../../upstream/kiwi-src-next
     ${CMAKE_CURRENT_LIST_DIR}/chromium_shims
 )
 
