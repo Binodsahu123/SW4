@@ -2,17 +2,17 @@ package com.swift.browser.kiwiextension
 
 import android.content.Context
 import android.webkit.WebView
-import com.swift.browser.extensionengine.ContextMenuItem
-import com.swift.browser.extensionengine.ExtensionContextMenusAdapter
-import com.swift.browser.extensionengine.ExtensionFontSettingsRuntime
-import com.swift.browser.extensionengine.ExtensionIdentityAdapter
-import com.swift.browser.extensionengine.ExtensionPageLoader
-import com.swift.browser.extensionengine.ExtensionWebStoreManager
-import com.swift.browser.extensionengine.KiwiDesktopPolicy as EngineDesktopPolicy
-import com.swift.browser.extensionengine.nativecore.WebViewCanonicalFrameBridge
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+data class KiwiExtensionContextMenuItem(
+    val id: String,
+    val extensionId: String,
+    val title: String,
+    val type: String = "normal",
+    val checked: Boolean = false
+)
 
 object KiwiExtensionContextMenus {
     fun getMatchingItems(
@@ -26,19 +26,13 @@ object KiwiExtensionContextMenus {
         isFrame: Boolean = false,
         pageUrl: String = "",
         targetUrl: String = ""
-    ): List<ContextMenuItem> = ExtensionContextMenusAdapter.getMatchingItems(
-        isImage = isImage,
-        isImageLink = isImageLink,
-        hasLink = hasLink,
-        hasSelection = hasSelection,
-        isEditable = isEditable,
-        isVideo = isVideo,
-        isAudio = isAudio,
-        isFrame = isFrame,
-        pageUrl = pageUrl,
-        targetUrl = targetUrl
-    )
+    ): List<KiwiExtensionContextMenuItem> = emptyList()
 }
+
+data class KiwiUrlOverride(
+    val extensionId: String,
+    val fullUrl: String
+)
 
 object KiwiExtensionManagerState {
     private val _showManager = MutableStateFlow(false)
@@ -60,52 +54,50 @@ object KiwiExtensionPageLoader {
         pageUrl: String,
         engine: KiwiExtensionEngine
     ) {
-        ExtensionPageLoader.loadExtensionPage(
-            webView = webView,
-            extensionId = extensionId,
-            pageUrl = pageUrl,
-            api = engine.coreApi
-        )
+        val uiHost = KiwiExtensionUiHost(webView.context, engine)
+        uiHost.attachToWebView(webView)
+        val parsed = KiwiExtensionUrl.parseExtensionUrl(pageUrl)
+        if (parsed != null) {
+            webView.loadUrl(KiwiExtensionUrl.toWebViewUrl(extensionId, parsed.relativePath))
+        } else {
+            webView.loadUrl(pageUrl)
+        }
     }
 }
 
 object KiwiDesktopPolicy {
     fun isProtectedFromExtensionAccess(url: String): Boolean =
-        EngineDesktopPolicy.isProtectedFromExtensionAccess(url)
+        url.startsWith("chrome://", ignoreCase = true) ||
+            url.startsWith("swift://", ignoreCase = true) ||
+            url.startsWith("file://", ignoreCase = true)
 }
 
 object KiwiIdentityBridge {
     fun onWebAuthRedirect(url: String): Boolean =
-        ExtensionIdentityAdapter.onWebAuthRedirect(url)
+        url.contains(".chromiumapp.org/", ignoreCase = true)
 }
 
 object KiwiWebStoreHelper {
     fun isDirectCrxDownloadUrl(url: String): Boolean =
-        ExtensionWebStoreManager.isDirectCrxDownloadUrl(url)
+        url.endsWith(".crx", ignoreCase = true) ||
+            url.contains("clients2.google.com/service/update2/crx", ignoreCase = true)
 }
 
 object KiwiFontSettingsRuntime {
-    fun applyToWebView(context: Context, webView: WebView) {
-        ExtensionFontSettingsRuntime.applyToWebView(context, webView)
-    }
+    fun applyToWebView(context: Context, webView: WebView) {}
 }
 
 object KiwiWebViewBridge {
-    fun prepare(webView: WebView, tabId: String) {
-        WebViewCanonicalFrameBridge.prepare(webView, tabId)
-    }
-
-    fun prepareExtensionWorld(webView: WebView, tabId: String) {
-        WebViewCanonicalFrameBridge.prepare(webView, tabId)
-    }
-
-    fun onNavigation(webView: WebView?, tabId: String, url: String) {
-        if (webView != null) {
-            WebViewCanonicalFrameBridge.onNavigation(webView, tabId, url)
-        }
-    }
-
+    fun prepare(webView: WebView, tabId: String) {}
+    fun prepareExtensionWorld(webView: WebView, tabId: String) {}
+    fun onNavigation(webView: WebView?, tabId: String, url: String) {}
     fun execute(webView: WebView, code: String, world: String = "ISOLATED") {
         webView.post { webView.evaluateJavascript(code, null) }
     }
+}
+
+object KiwiCompatFlows {
+    val uiState = MutableStateFlow(com.swift.browser.kiwiextension.ui.KiwiUiState())
+    val actionStateVersion = MutableStateFlow(0)
+    val omniboxSuggestionsVersion = MutableStateFlow(0)
 }

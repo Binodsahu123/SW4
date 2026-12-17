@@ -11,22 +11,19 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
 
 /**
- * Hosts the upstream Kiwi WebUI (`assets/kiwi_extensions_ui/`) without modifying
- * upstream asset files on disk, injecting `$i18n`, `chrome://resources/`,
- * `chrome.developerPrivate`, `chrome.management`, and `KiwiExtensionsBridge`
- * backed by [KiwiExtensionEngine] (`coreApi` + `KiwiNativeCoreBridge`).
+ * Serves the untouched upstream Kiwi WebUI (`assets/kiwi_extensions_ui/`)
+ * wired purely to [KiwiExtensionEngine] (`libkiwi_extension_core.so`, V8, AdBlock Rust).
  */
 class KiwiExtensionUiHost(
     private val context: Context,
-    private val engine: KiwiExtensionEngine
+    private val engine: KiwiExtensionEngine,
+    private val onPickPackageRequested: (() -> Unit)? = null
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val uiPrefs by lazy {
@@ -42,7 +39,7 @@ class KiwiExtensionUiHost(
     fun attachToWebView(webView: WebView) {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
-        webView.addJavascriptInterface(KiwiWebUiJsBridge(webView), "KiwiExtensionsBridge")
+        webView.addJavascriptInterface(KiwiWebUiJsBridge(), "KiwiExtensionsBridge")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView?,
@@ -79,15 +76,15 @@ class KiwiExtensionUiHost(
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 if (view != null && !url.isNullOrBlank()) {
-                    injectMatchedContentScripts(view, url, "document_start")
+                    injectMatchedScriptsOnWebView(view, url, "document_start")
                 }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 if (view != null && !url.isNullOrBlank()) {
-                    injectMatchedContentScripts(view, url, "document_end")
-                    injectMatchedContentScripts(view, url, "document_idle")
+                    injectMatchedScriptsOnWebView(view, url, "document_end")
+                    injectMatchedScriptsOnWebView(view, url, "document_idle")
                 }
             }
         }
@@ -99,6 +96,10 @@ class KiwiExtensionUiHost(
     fun openManagerInWebView(webView: WebView) {
         attachToWebView(webView)
         webView.loadUrl(getManagerPageUrl())
+    }
+
+    fun injectMatchedScriptsOnWebView(webView: WebView, url: String, runAt: String) {
+        injectMatchedContentScripts(webView, url, runAt)
     }
 
     private fun serveChromeResourceShim(urlStr: String): WebResourceResponse {
@@ -150,7 +151,7 @@ class KiwiExtensionUiHost(
     }
 
     fun buildExtensionsUiStateJson(): JSONArray {
-        val installed = engine.coreApi.uiState.value.installedExtensions
+        val installed = engine.uiState.value.installedExtensions
         val result = JSONArray()
         for (ext in installed) {
             result.put(JSONObject().apply {
@@ -158,15 +159,13 @@ class KiwiExtensionUiHost(
                 put("name", ext.name)
                 put("version", ext.version)
                 put("description", ext.description)
-                put("enabled", ext.isEnabled)
-                put("state", if (ext.isEnabled) "ENABLED" else "DISABLED")
-                put("manifestVersion", ext.manifestVersion)
+                put("enabled", ext.enabled)
+                put("state", if (ext.enabled) "ENABLED" else "DISABLED")
                 put("allowedInPrivate", ext.allowedInPrivate)
                 put("optionsPage", ext.optionsPage)
-                put("popupPath", ext.actionPopup.ifBlank { ext.popupPath })
-                put("hasServiceWorker", ext.isServiceWorker)
+                put("popupPath", ext.popupPath)
+                put("sidePanelPath", ext.sidePanelPath)
                 put("installPath", ext.installPath)
-                put("permissions", JSONArray(ext.permissions))
             })
         }
         return result
@@ -192,12 +191,6 @@ class KiwiExtensionUiHost(
               if (opts && typeof opts.incognitoAccess === 'boolean') {
                 bridge.setAllowedInPrivate(opts.extensionId, opts.incognitoAccess);
               }
-              if (cb) cb();
-              return Promise.resolve();
-            },
-            reload: function(id, opts, cb) {
-              bridge.toggleExtension(id, false);
-              bridge.toggleExtension(id, true);
               if (cb) cb();
               return Promise.resolve();
             }
@@ -245,7 +238,7 @@ class KiwiExtensionUiHost(
             });
 
             var cardsHtml = filtered.length === 0
-              ? '<div class="empty">No extensions installed. Tap <b>+ Load (.zip / .crx)</b> or visit Chrome Web Store to install extensions.</div>'
+              ? '<div class="empty">No extensions installed. Tap <b>+ Load (.zip / .crx)</b> to install an extension.</div>'
               : filtered.map(function(e) {
                   var checked = e.enabled ? 'checked' : '';
                   var incogChecked = e.allowedInPrivate ? 'checked' : '';
@@ -255,8 +248,8 @@ class KiwiExtensionUiHost(
                         '<div class="ext-icon">' + esc((e.name || 'E').charAt(0).toUpperCase()) + '</div>' +
                         '<div class="ext-meta">' +
                           '<div class="ext-title">' + esc(e.name) + ' <span class="ver">' + esc(e.version) + '</span></div>' +
-                          '<div class="ext-desc">' + esc(e.description || 'Chrome Extension (MV' + e.manifestVersion + ')') + '</div>' +
-                          (devMode ? '<div class="ext-id">ID: ' + esc(e.id) + (e.hasServiceWorker ? ' • Service Worker (V8)' : '') + '</div>' : '') +
+                          '<div class="ext-desc">' + esc(e.description || 'Kiwi Extension') + '</div>' +
+                          (devMode ? '<div class="ext-id">ID: ' + esc(e.id) + '</div>' : '') +
                         '</div>' +
                         '<label class="switch">' +
                           '<input type="checkbox" ' + checked + ' onchange="window.__kiwiToggle(\'' + esc(e.id) + '\', this.checked)">' +
@@ -264,8 +257,7 @@ class KiwiExtensionUiHost(
                         '</label>' +
                       '</div>' +
                       '<div class="card-actions">' +
-                        (e.popupPath ? '<button class="btn" onclick="window.__kiwiLaunch(\'' + esc(e.id) + '\')">Open</button>' : '') +
-                        (e.optionsPage ? '<button class="btn" onclick="window.__kiwiOptions(\'' + esc(e.id) + '\')">Options</button>' : '') +
+                        (e.sidePanelPath ? '<button class="btn" onclick="window.__kiwiLaunch(\'' + esc(e.id) + '\')">Side Panel</button>' : '') +
                         '<label class="incog"><input type="checkbox" ' + incogChecked + ' onchange="window.__kiwiIncog(\'' + esc(e.id) + '\', this.checked)"> Incognito</label>' +
                         '<button class="btn danger" onclick="window.__kiwiRemove(\'' + esc(e.id) + '\')">Remove</button>' +
                       '</div>' +
@@ -328,7 +320,6 @@ class KiwiExtensionUiHost(
           window.__kiwiRemove = function(id) { bridge.removeExtension(id); setTimeout(render, 150); };
           window.__kiwiIncog = function(id, al) { bridge.setAllowedInPrivate(id, al); setTimeout(render, 100); };
           window.__kiwiLoadZip = function() { bridge.openZipInstaller(); };
-          window.__kiwiOptions = function(id) { bridge.openOptionsPage(id); };
           window.__kiwiLaunch = function(id) { bridge.launchExtension(id); };
           window.__kiwiDevMode = function(en) { bridge.setDeveloperMode(en); render(); };
 
@@ -388,54 +379,35 @@ class KiwiExtensionUiHost(
         }.getOrNull()
     }
 
-    inner class KiwiWebUiJsBridge(private val webView: WebView) {
+    inner class KiwiWebUiJsBridge {
         @JavascriptInterface
         fun getExtensionsJson(): String = buildExtensionsUiStateJson().toString()
 
         @JavascriptInterface
-        fun toggleExtension(extensionId: String, enabled: Boolean): Boolean {
-            runCatching {
-                engine.coreApi.setEnabled(extensionId, enabled)
-            }
-            if (!enabled) engine.disableExtension(extensionId)
-            return true
-        }
+        fun toggleExtension(extensionId: String, enabled: Boolean): Boolean =
+            engine.setExtensionEnabled(extensionId, enabled)
 
         @JavascriptInterface
-        fun removeExtension(extensionId: String): Boolean {
-            runCatching {
-                engine.coreApi.uninstallExtension(extensionId)
-            }
+        fun removeExtension(extensionId: String): Boolean =
             engine.removeExtension(extensionId)
-            return true
-        }
 
         @JavascriptInterface
-        fun disableExtension(extensionId: String): Boolean = toggleExtension(extensionId, false)
+        fun disableExtension(extensionId: String): Boolean =
+            engine.setExtensionEnabled(extensionId, false)
 
         @JavascriptInterface
         fun setAllowedInPrivate(extensionId: String, allowed: Boolean) {
-            runCatching { engine.coreApi.setAllowedInPrivate(extensionId, allowed) }
-        }
-
-        @JavascriptInterface
-        fun setAllowedFileAccess(extensionId: String, allowed: Boolean) {
-            runCatching { engine.coreApi.setAllowedFileSchemeAccess(extensionId, allowed) }
+            engine.setAllowedInPrivate(extensionId, allowed)
         }
 
         @JavascriptInterface
         fun openZipInstaller() {
-            mainHandler.post { engine.coreApi.openZipInstaller() }
-        }
-
-        @JavascriptInterface
-        fun openOptionsPage(extensionId: String) {
-            mainHandler.post { engine.coreApi.openOptionsPage(extensionId) }
+            mainHandler.post { onPickPackageRequested?.invoke() }
         }
 
         @JavascriptInterface
         fun launchExtension(extensionId: String) {
-            mainHandler.post { engine.coreApi.launchExtension(extensionId, null) }
+            mainHandler.post { engine.launchExtension(extensionId, null) }
         }
 
         @JavascriptInterface
@@ -444,7 +416,6 @@ class KiwiExtensionUiHost(
         @JavascriptInterface
         fun setDeveloperMode(enabled: Boolean) {
             uiPrefs.edit().putBoolean("developer_mode", enabled).apply()
-            runCatching { engine.coreApi.setDeveloperModeEnabled(enabled) }
         }
     }
 }
