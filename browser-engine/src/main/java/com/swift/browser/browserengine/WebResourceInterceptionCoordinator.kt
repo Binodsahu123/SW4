@@ -64,10 +64,8 @@ object WebResourceInterceptionCoordinator {
                 val resolvedTabId = (view as? BrowserWebView)?.tabId
                 val adBlockResponse = com.swift.browser.adblockrustengine.webview.AdBlockWebViewHook.interceptRequest(
                     context = context,
-                    url = urlStr,
-                    pageUrl = currentDocUrl,
-                    resourceType = guessResourceType(request),
-                    isMainFrame = request.isForMainFrame,
+                    request = request,
+                    currentDocUrl = currentDocUrl,
                     tabId = resolvedTabId,
                     onAdBlocked = onAdBlocked
                 )

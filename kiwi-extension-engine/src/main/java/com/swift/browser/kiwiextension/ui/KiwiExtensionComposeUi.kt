@@ -53,7 +53,9 @@ data class KiwiUiState(
 data class KiwiActionUiState(
     val enabled: Boolean = true,
     val title: String = "",
-    val badgeText: String = ""
+    val badgeText: String = "",
+    val badgeBackgroundColor: String = "#1A73E8",
+    val badgeTextColor: String = "#FFFFFF"
 )
 
 data class KiwiOmniboxSuggestion(
@@ -73,10 +75,14 @@ fun KiwiGenericExtensionPageView(
     extensionId: String,
     pageUrl: String,
     modifier: Modifier = Modifier,
-    devToolsHost: KiwiDevToolsHost? = null
+    api: KiwiExtensionEngine? = null,
+    isPrivate: Boolean = false,
+    tabId: String = "",
+    uiHost: KiwiDevToolsHost? = null,
+    devToolsHost: KiwiDevToolsHost? = uiHost
 ) {
     val context = LocalContext.current
-    val engine = remember(context) {
+    val engine = api ?: remember(context) {
         com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
     }
     AndroidView(
@@ -93,7 +99,8 @@ fun KiwiGenericExtensionPageView(
 fun KiwiExtensionBrandIcon(
     extension: KiwiExtensionEntry,
     api: KiwiExtensionEngine,
-    modifier: Modifier = Modifier.size(20.dp)
+    modifier: Modifier = Modifier.size(20.dp),
+    tabId: String = ""
 ) {
     Icon(
         imageVector = Icons.Default.Build,
@@ -126,7 +133,10 @@ fun KiwiExtensionSidePanelSurface(
     panelUrl: String,
     api: KiwiExtensionEngine,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tabId: String = "",
+    isPrivate: Boolean = false,
+    onSelectExtension: (String) -> Unit = {}
 ) {
     Surface(modifier = modifier, tonalElevation = 4.dp) {
         Column(modifier = Modifier.fillMaxSize()) {

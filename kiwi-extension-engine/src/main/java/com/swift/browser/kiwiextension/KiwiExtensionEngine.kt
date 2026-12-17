@@ -231,6 +231,165 @@ class KiwiExtensionEngine(private val context: Context) {
         }
         return list.joinToString("|")
     }
+
+    // --- Browser / UI compatibility surface (member APIs for direct resolution) ---
+
+    val uiState: kotlinx.coroutines.flow.StateFlow<com.swift.browser.kiwiextension.ui.KiwiUiState>
+        get() = KiwiCompatFlows.uiState
+
+    val actionStateVersion: kotlinx.coroutines.flow.StateFlow<Int>
+        get() = KiwiCompatFlows.actionStateVersion
+
+    val omniboxSuggestionsVersion: kotlinx.coroutines.flow.StateFlow<Int>
+        get() = KiwiCompatFlows.omniboxSuggestionsVersion
+
+    fun openManagerUi() {
+        KiwiExtensionManagerState.openManagerUi()
+    }
+
+    fun closeManagerUi() {
+        KiwiExtensionManagerState.closeManagerUi()
+    }
+
+    fun resolveActiveUrlOverride(overrideType: String, isPrivate: Boolean = false): KiwiUrlOverride? = null
+
+    fun onCreatedNavigationTarget(
+        sourceTabId: String,
+        newTabId: String,
+        url: String,
+        isPrivate: Boolean
+    ) {
+        val payload = JSONObject()
+            .put("sourceTabId", KiwiTabIdMapper.getIntId(sourceTabId))
+            .put("tabId", KiwiTabIdMapper.getIntId(newTabId))
+            .put("url", url)
+            .put("isPrivate", isPrivate)
+            .toString()
+        val reg = getRegistrySnapshot()
+        for (i in 0 until reg.length()) {
+            val extId = reg.optJSONObject(i)?.optString("extensionId").orEmpty()
+            if (extId.isNotBlank()) {
+                val gen = v8WorkerClient.getWorkerGeneration(extId)
+                if (gen > 0) {
+                    v8WorkerClient.evaluateEvent(extId, gen, "webNavigation.onCreatedNavigationTarget", payload)
+                }
+            }
+        }
+    }
+
+    fun triggerContextMenuClick(
+        extensionId: String,
+        menuItemId: String,
+        pageUrl: String,
+        tabId: String,
+        selectionText: String? = null,
+        linkUrl: String? = null,
+        srcUrl: String? = null,
+        frameUrl: String? = null,
+        isEditable: Boolean = false,
+        mediaType: String? = null,
+        frameId: Int = 0,
+        isPrivate: Boolean = false
+    ) {
+        val payload = JSONObject()
+            .put("menuItemId", menuItemId)
+            .put("pageUrl", pageUrl)
+            .put("editable", isEditable)
+            .put("frameId", frameId)
+            .apply {
+                selectionText?.let { put("selectionText", it) }
+                linkUrl?.let { put("linkUrl", it) }
+                srcUrl?.let { put("srcUrl", it) }
+                frameUrl?.let { put("frameUrl", it) }
+                mediaType?.let { put("mediaType", it) }
+            }
+            .toString()
+        val gen = v8WorkerClient.getWorkerGeneration(extensionId)
+        if (gen > 0) {
+            v8WorkerClient.evaluateEvent(extensionId, gen, "contextMenus.onClicked", payload)
+        }
+    }
+
+    fun onPageStarted(view: android.webkit.WebView?, url: String?, tabId: String, isPrivate: Boolean) {}
+    fun onPageCommitVisible(view: android.webkit.WebView?, url: String?, tabId: String, isPrivate: Boolean) {}
+    fun onPageFinished(view: android.webkit.WebView?, url: String?, tabId: String, isPrivate: Boolean) {}
+    fun doUpdateVisitedHistory(view: android.webkit.WebView?, url: String?, isReload: Boolean, tabId: String, isPrivate: Boolean) {}
+    fun onReceivedError(view: android.webkit.WebView?, url: String, errorCode: Int, description: String, tabId: String, isPrivate: Boolean) {}
+    fun onReceivedHttpError(webView: android.webkit.WebView?, url: String, statusCode: Int, reasonPhrase: String, tabId: String, isPrivate: Boolean) {}
+    fun getExplicitContentSetting(settingType: String, url: String): String? = null
+
+    fun promptCrxUrlInstall(url: String) {
+        KiwiExtensionManagerState.openManagerUi()
+    }
+
+    fun handleHttpAuthRequest(
+        host: String,
+        port: Int,
+        realm: String?,
+        url: String,
+        isProxy: Boolean?,
+        tabId: String,
+        isPrivate: Boolean,
+        callback: (String?, String?, Boolean, Boolean) -> Unit
+    ) {
+        callback(null, null, false, false)
+    }
+
+    fun notifyTabUpdated(tabId: String, url: String) {}
+    fun notifyTabCreated(tabId: String, url: String) {}
+    fun notifyTabActivated(tabId: String) {}
+    fun notifyTabWillRemove(tabId: String) {}
+    fun notifyTabRemoved(tabId: String) {}
+
+    fun setupWebView(webView: android.webkit.WebView, tabId: String) {
+        KiwiExtensionUiHost(webView.context, this).attachToWebView(webView)
+    }
+
+    fun injectContentScripts(
+        webView: android.webkit.WebView,
+        url: String,
+        runAt: String,
+        isPrivate: Boolean,
+        tabId: String
+    ) {}
+
+    fun closePopup() {}
+    fun closeSidePanel() {
+        KiwiCompatFlows.uiState.value = KiwiCompatFlows.uiState.value.copy(
+            showSidePanel = false,
+            activeSidePanelExtension = null,
+            activeSidePanelUrl = null
+        )
+    }
+
+    fun openSidePanel(extensionId: String, tabId: String) {}
+    fun syncActiveSidePanelForTab(tabId: String) {}
+    fun closeExtensionPage() {}
+    fun closeActiveHub() {}
+    fun closeStoreScreen() {}
+
+    fun getOmniboxSuggestions(keyword: String, query: String): List<com.swift.browser.kiwiextension.ui.KiwiOmniboxSuggestion> = emptyList()
+    fun findOmniboxKeywordOwner(keyword: String): String? = null
+    fun triggerOmniboxInputEntered(extensionId: String, text: String, disposition: String) {}
+    fun deleteOmniboxSuggestion(extensionId: String, content: String) {}
+    fun triggerOmniboxInputStarted(extensionId: String) {}
+    fun triggerOmniboxInputChanged(extensionId: String, text: String) {}
+    fun triggerOmniboxInputCancelled(extensionId: String) {}
+
+    fun getActionState(extensionId: String, tabId: String): com.swift.browser.kiwiextension.ui.KiwiActionUiState {
+        val st = getActionState(extensionId)
+        return com.swift.browser.kiwiextension.ui.KiwiActionUiState(
+            enabled = st?.optBoolean("enabled", true) ?: true,
+            title = st?.optString("title", "").orEmpty(),
+            badgeText = st?.optString("badgeText", "").orEmpty()
+        )
+    }
+
+    fun getExtensionIconFile(extension: com.swift.browser.kiwiextension.ui.KiwiExtensionEntry, tabId: String): File? = null
+
+    fun launchExtension(extensionId: String, tabId: String) {
+        openManagerUi()
+    }
 }
 
 object KiwiExtensionEngineProvider {
