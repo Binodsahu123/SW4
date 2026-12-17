@@ -156,7 +156,6 @@ class KiwiExtensionUiHost(
             .replace("\$i18n{loadTimeClasses}", "")
             .replace("\$i18n{title}", "Extensions")
             .replace("<base href=\"chrome://extensions\">", "<base href=\"https://kiwi-extensions.local/ui/kiwi_extensions_ui/\">")
-            .replace("chrome://resources/css/md_colors.css", "https://kiwi-extensions.local/ui/kiwi_extensions_ui/md_colors.css")
             .replace(
                 "<script type=\"module\" src=\"extensions.js\"></script>",
                 "<script src=\"kiwi_bridge.js\"></script>\n  <script type=\"module\" src=\"extensions.js\"></script>"

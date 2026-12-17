@@ -634,8 +634,19 @@ class KiwiExtensionEngine(private val context: Context) {
     fun getExplicitContentSetting(settingType: String, url: String): String? = null
 
     fun promptCrxUrlInstall(url: String, suggestedName: String? = null) {
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        mainHandler.post {
+            android.widget.Toast.makeText(appContext, "Downloading extension...", android.widget.Toast.LENGTH_SHORT).show()
+        }
         engineScope.launch {
-            installFromCrxUrl(url, suggestedName)
+            val res = installFromCrxUrl(url, suggestedName)
+            mainHandler.post {
+                res.onSuccess { entry ->
+                    android.widget.Toast.makeText(appContext, "Installed: ${entry.name}", android.widget.Toast.LENGTH_LONG).show()
+                }.onFailure { err ->
+                    android.widget.Toast.makeText(appContext, "Install failed: ${err.message}", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 

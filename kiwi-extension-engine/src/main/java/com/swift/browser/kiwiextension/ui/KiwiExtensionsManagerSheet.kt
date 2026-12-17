@@ -4,7 +4,8 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -19,6 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import android.util.Log
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import com.swift.browser.kiwiextension.KiwiExtensionEngineProvider
 import com.swift.browser.kiwiextension.KiwiExtensionUiHost
 import kotlinx.coroutines.Dispatchers
@@ -84,11 +88,19 @@ fun KiwiExtensionsManagerSheet(
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).also { webView ->
+                    webView.webChromeClient = object : WebChromeClient() {
+                        override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
+                            Log.d("KiwiWebUI", "${msg.messageLevel()}: ${msg.message()} (${msg.sourceId()}:${msg.lineNumber()})")
+                            return true
+                        }
+                    }
                     webViewRef = webView
                     uiHost.openManagerInWebView(webView)
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
         )
     }
 }

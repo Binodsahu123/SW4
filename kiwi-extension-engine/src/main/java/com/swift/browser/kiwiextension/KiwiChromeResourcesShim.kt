@@ -52,7 +52,8 @@ object KiwiChromeResourcesShim {
             urlStr.endsWith("cr_container_shadow_mixin.js") -> CR_CONTAINER_SHADOW_MIXIN_JS
             urlStr.endsWith("focus_outline_manager.m.js") -> FOCUS_OUTLINE_JS
             urlStr.endsWith("focus_without_ink.m.js") -> "export function focusWithoutInk(el) { if (el && el.focus) el.focus(); }\n"
-            urlStr.endsWith("drag_wrapper.js") -> "export class DragWrapper { constructor(t, d) {} }\n"
+            urlStr.endsWith("drag_wrapper.js") -> "export class DragWrapper { constructor(t, d) {} }\nexport class DragWrapperDelegate {}\n"
+            urlStr.endsWith("iron-a11y-announcer.js") -> "export const IronA11yAnnouncer = { requestAvailability() { return { announce() {} }; } };\n"
             urlStr.endsWith("action_link.js") -> "export {};\n"
             urlStr.contains("cr_elements/") || urlStr.contains("cr_components/") || urlStr.contains("polymer/v3_0/") ->
                 GENERIC_ELEMENT_SHIM_JS
@@ -243,6 +244,10 @@ export function html(strings, ...values) {
   return t;
 }
 export function mixinBehaviors(behaviors, klass) { return klass; }
+export function dedupingMixin(mixin) { return mixin; }
+export function afterNextRender(el, fn) { requestAnimationFrame(() => setTimeout(fn, 0)); }
+export function flush() {}
+export class DomRepeatEvent extends CustomEvent {}
 export const microTask = { run(fn) { Promise.resolve().then(fn); } };
 export const timeOut = { after(ms) { return { run(fn) { return setTimeout(fn, ms); } }; } };
 export class Debouncer {
@@ -653,6 +658,7 @@ export const CrDialogElement = PolymerElement;
 export const CrDrawerElement = PolymerElement;
 export const CrInputElement = PolymerElement;
 export const CrIconButtonElement = CrButtonElement;
+export const CrTooltipIconElement = PolymerElement;
 export const CrRadioGroupElement = PolymerElement;
 export const CrRadioButtonElement = PolymerElement;
 export const CrLinkRowElement = PolymerElement;

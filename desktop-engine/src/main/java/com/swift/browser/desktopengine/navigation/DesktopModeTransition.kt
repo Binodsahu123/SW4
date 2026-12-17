@@ -207,6 +207,10 @@ object DesktopModeTransition {
     }
 
     fun onPageFinished(tabId: String, url: String, webView: WebView) {
+        val appliedMode = tabAppliedModeMap[tabId]
+        if (appliedMode == DesktopMode.DESKTOP) {
+            DesktopViewportPolicy.apply(webView, DesktopMode.DESKTOP)
+        }
         val currentGen = getGeneration(tabId)
         if (currentGen <= 0L) return
 
