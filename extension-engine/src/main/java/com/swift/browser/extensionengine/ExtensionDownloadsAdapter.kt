@@ -278,7 +278,7 @@ class ExtensionDownloadsAdapter(
         if (updated?.status?.equals("PAUSED", ignoreCase = true) != true) {
             throw IllegalStateException("DOWNLOAD_PAUSE_NOT_CONFIRMED")
         }
-        return JSONObject().put("status", "success")
+        return JSONObject()
     }
 
     suspend fun resume(sender: ExtensionSender, downloadId: Long): JSONObject {
@@ -298,7 +298,7 @@ class ExtensionDownloadsAdapter(
             updated.status.equals("FAILED", ignoreCase = true) || updated.status.equals("CANCELLED", ignoreCase = true)) {
             throw IllegalStateException("DOWNLOAD_RESUME_NOT_CONFIRMED")
         }
-        return JSONObject().put("status", "success")
+        return JSONObject()
     }
 
     suspend fun cancel(sender: ExtensionSender, downloadId: Long): JSONObject {
@@ -313,7 +313,7 @@ class ExtensionDownloadsAdapter(
         if (updated?.status?.equals("CANCELLED", ignoreCase = true) != true) {
             throw IllegalStateException("DOWNLOAD_CANCEL_NOT_CONFIRMED")
         }
-        return JSONObject().put("status", "success")
+        return JSONObject()
     }
 
     suspend fun removeFile(sender: ExtensionSender, downloadId: Long): JSONObject {
@@ -332,7 +332,7 @@ class ExtensionDownloadsAdapter(
             put("id", downloadId)
             put("filename", JSONObject().put("currentValue", ""))
         })
-        return JSONObject().put("status", "success")
+        return JSONObject()
     }
 
     suspend fun erase(sender: ExtensionSender, query: JSONObject): JSONArray {

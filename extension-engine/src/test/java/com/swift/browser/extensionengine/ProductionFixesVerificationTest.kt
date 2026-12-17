@@ -19,17 +19,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class ProductionFixesVerificationTest {
 
     private lateinit var context: Context
@@ -41,7 +38,6 @@ class ProductionFixesVerificationTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        HistoryEngineProvider.initialize(TestHistoryDao())
         registry = ExtensionRegistryImpl()
         permissionAdapter = ExtensionPermissionAdapter(context).apply { setRegistry(registry) }
         permissionManager = PermissionManager(context, permissionAdapter).apply { setRegistry(registry) }

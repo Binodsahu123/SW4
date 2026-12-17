@@ -79,7 +79,7 @@ jobs:
 
       - name: Run Unit Tests (Kiwi, VPN & Browser Engines)
         continue-on-error: true
-        run: ./gradlew :kiwi-extension-engine:testDebugUnitTest :vpn-engine:testDebugUnitTest :browser-engine:testDebugUnitTest --stacktrace
+        run: ./gradlew :extension-engine:testDebugUnitTest :vpn-engine:testDebugUnitTest :browser-engine:testDebugUnitTest --stacktrace
 
       - name: Generate fallback debug.keystore if missing
         run: |

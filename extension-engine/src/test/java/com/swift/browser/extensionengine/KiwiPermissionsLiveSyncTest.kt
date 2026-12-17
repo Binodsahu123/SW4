@@ -14,7 +14,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference
  * 5. `ExtensionContentSettingsAdapter` live pattern matching, WebView enforcement, and observer callback.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [34])
 class KiwiPermissionsLiveSyncTest {
 
     private lateinit var context: Context

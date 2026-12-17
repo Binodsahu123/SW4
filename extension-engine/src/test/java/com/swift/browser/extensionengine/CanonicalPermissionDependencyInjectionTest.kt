@@ -2,22 +2,15 @@ package com.swift.browser.extensionengine
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.Assert.assertSame
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [34])
 class CanonicalPermissionDependencyInjectionTest {
-
-    @Before
-    fun setUpHistoryProvider() {
-        HistoryEngineProvider.initialize(TestHistoryDao())
-    }
 
     @Test
     fun testExplicitCanonicalPermissionAdapterInjection() {

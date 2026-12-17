@@ -23,14 +23,10 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import com.swift.browser.extensionengine.TestHistoryDao
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class ChromeDebuggerApiTest {
 
     private lateinit var context: Context
@@ -60,7 +56,6 @@ class ChromeDebuggerApiTest {
             setEventManager(eventManager)
         }
 
-        HistoryEngineProvider.initialize(TestHistoryDao())
         val coreServices = BrowserCoreServices.get(context)
         coreServices.initializeCoreEngines()
         tabEngine = coreServices.tabs

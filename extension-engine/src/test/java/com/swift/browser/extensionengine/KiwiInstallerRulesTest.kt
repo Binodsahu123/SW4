@@ -2,7 +2,6 @@ package com.swift.browser.extensionengine
 
 import android.content.Context
 import org.json.JSONObject
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,11 +10,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -25,7 +22,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class KiwiInstallerRulesTest {
 
     private lateinit var context: Context
@@ -41,18 +37,11 @@ class KiwiInstallerRulesTest {
 
     @Before
     fun setUp() {
-        resetExtensionSingletonsForTest()
         context = RuntimeEnvironment.getApplication()
-        HistoryEngineProvider.initialize(TestHistoryDao())
         context.getSharedPreferences(ExtensionEngineApi.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("swift_extension_install_policy", Context.MODE_PRIVATE).edit().clear().commit()
         registry = ExtensionRegistryImpl()
         installer = ZipExtensionInstaller(context, manifestParser = manifestParser, registry = registry)
-    }
-
-    @After
-    fun tearDown() {
-        resetExtensionSingletonsForTest()
     }
 
     private fun buildZipBytes(entries: Map<String, ByteArray>): ByteArray {

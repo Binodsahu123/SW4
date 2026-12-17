@@ -177,8 +177,7 @@ class ExtensionEngineImpl(
             contentScriptManager = contentScriptManager,
             scriptInjector = scriptInjector,
             cssInjector = cssInjector,
-            worldAwareScriptExecutor = worldAwareScriptExecutor,
-            permissionManager = permissionManager
+            worldAwareScriptExecutor = worldAwareScriptExecutor
         )
     }
 
@@ -250,8 +249,7 @@ class ExtensionEngineImpl(
         ExtensionTtsAdapter(
             permissionManager = permissionManager,
             registry = registry,
-            applicationContext = context,
-            eventManager = eventManager
+            applicationContext = context
         )
     }
     val ttsAdapter by ttsAdapterDelegate
@@ -324,8 +322,7 @@ class ExtensionEngineImpl(
             context = context,
             permissionManager = permissionManager,
             registry = registry,
-            eventManager = eventManager,
-            tabEngine = tabEngineApi
+            eventManager = eventManager
         )
     }
 
@@ -333,8 +330,7 @@ class ExtensionEngineImpl(
         ExtensionContentSettingsAdapter(
             context = context,
             permissionManager = permissionManager,
-            registry = registry,
-            eventManager = eventManager
+            registry = registry
         ).also { adapter ->
             adapter.onContentSettingsChanged = { _, _, _ ->
                 val snapshot = synchronized(boundWebViews) { boundWebViews.keys.toList() }
@@ -398,46 +394,6 @@ class ExtensionEngineImpl(
             registry = registry,
             permissionManager = permissionManager,
             permissionAdapter = permissionAdapter,
-            eventManager = eventManager
-        )
-    }
-
-    val i18nAdapter by lazy {
-        ExtensionI18nAdapter(
-            context = context,
-            registry = registry
-        )
-    }
-
-    val identityAdapter by lazy {
-        ExtensionIdentityAdapter(
-            context = context,
-            permissionManager = permissionManager,
-            registry = registry
-        )
-    }
-
-    val desktopCaptureAdapter by lazy {
-        ExtensionDesktopCaptureAdapter(
-            context = context,
-            permissionManager = permissionManager,
-            registry = registry
-        )
-    }
-
-    val devToolsAdapter by lazy {
-        ExtensionDevToolsAdapter(
-            context = context,
-            registry = registry,
-            tabEngine = tabEngineApi
-        )
-    }
-
-    val platformApisAdapter by lazy {
-        ExtensionPlatformApisAdapter(
-            context = context,
-            registry = registry,
-            permissionManager = permissionManager,
             eventManager = eventManager
         )
     }
@@ -1403,11 +1359,6 @@ class ExtensionEngineImpl(
             serviceWorkerWakeController = swWakeController,
             proxyAdapter = proxyAdapter,
             fontSettingsAdapter = fontSettingsAdapter,
-            i18nAdapter = i18nAdapter,
-            identityAdapter = identityAdapter,
-            desktopCaptureAdapter = desktopCaptureAdapter,
-            devToolsAdapter = devToolsAdapter,
-            platformApisAdapter = platformApisAdapter,
             onReloadRequested = { reloadedId ->
                 val targetExt = registry.getExtension(reloadedId)
                 if (targetExt != null && registry.isExtensionEnabled(reloadedId)) {
@@ -1646,14 +1597,12 @@ class ExtensionEngineImpl(
 
         val domUtils = domBridge.compileDomUtilities()
         val postMessageUtils = PostMessageBridge().compilePostMessageScript()
-        val desktopNavigatorShim = KiwiDesktopPolicy.buildDesktopNavigatorShimJs()
 
         return """
             (function() {
                 const extId = "$extensionId";
 
-                // Inject Desktop Chromium navigator identity & DOM/PostMessage helpers
-                $desktopNavigatorShim
+                // Inject DOM and PostMessage Utility Helpers
                 $domUtils
                 $postMessageUtils
 
@@ -1893,7 +1842,7 @@ class ExtensionEngineImpl(
                     } else if (eventName === "history.onVisitRemoved") {
                         eventArgs = [payload.removed || payload];
                     } else if (eventName === "permissions.onAdded" || eventName === "permissions.onRemoved") {
-                        eventArgs = [payload];
+                        eventArgs = [payload.permissions || payload];
                     } else if (eventName.startsWith("webRequest.")) {
                         eventArgs = [payload.details || payload];
                     } else if (eventName === "debugger.onEvent") {
@@ -2368,8 +2317,26 @@ class ExtensionEngineImpl(
                                 NO_UPDATE: "no_update",
                                 UPDATE_AVAILABLE: "update_available"
                             },
-                            getPlatformInfo: makeAsyncApi("runtime.getPlatformInfo"),
-                            openOptionsPage: makeAsyncApi("runtime.openOptionsPage"),
+                            getPlatformInfo: function(callback) {
+                                const info = { os: "android", arch: "arm64", nacl_arch: "arm64" };
+                                if (callback) callback(info);
+                                return Promise.resolve(info);
+                            },
+                            openOptionsPage: function(callback) {
+                                const manifest = contextObj.runtime.getManifest();
+                                const optionsPage = manifest.options_ui ? (manifest.options_ui.page || "") : (manifest.options_page || "");
+                                if (!optionsPage) {
+                                    if (window.chrome && window.chrome.runtime) {
+                                        window.chrome.runtime.lastError = { message: "No options page declared in manifest." };
+                                    }
+                                    if (callback) callback(undefined);
+                                    return Promise.reject(new Error("No options page declared in manifest."));
+                                }
+                                const url = contextObj.runtime.getURL(optionsPage);
+                                const p = contextObj.tabs.create({ url: url });
+                                if (callback) p.then(callback);
+                                return p;
+                            },
                             reload: function() {
                                 bridgeCall("runtime.reload", []);
                             },
@@ -2999,8 +2966,7 @@ class ExtensionEngineImpl(
                             pause: makeAsyncApi("tts.pause"),
                             resume: makeAsyncApi("tts.resume"),
                             isSpeaking: makeAsyncApi("tts.isSpeaking"),
-                            getVoices: makeAsyncApi("tts.getVoices"),
-                            onEvent: createEvent(contextExtId, "tts.onEvent")
+                            getVoices: makeAsyncApi("tts.getVoices")
                         },
                         topSites: {
                             get: makeAsyncApi("topSites.get")
@@ -3055,12 +3021,18 @@ class ExtensionEngineImpl(
                                 }
                                 return msg;
                             },
-                            getAcceptLanguages: makeAsyncApi("i18n.getAcceptLanguages"),
+                            getAcceptLanguages: function(callback) {
+                                const langs = [navigator.language || "en-US"];
+                                if (callback) callback(langs);
+                                return Promise.resolve(langs);
+                            },
                             getUILanguage: function() {
                                 return navigator.language || "en-US";
                             },
                             detectLanguage: function(text, callback) {
-                                return attachCallback(bridgeCall("i18n.detectLanguage", [text]), callback, "i18n.detectLanguage");
+                                const res = { isReliable: true, languages: [{ language: "en", percentage: 100 }] };
+                                if (callback) callback(res);
+                                return Promise.resolve(res);
                             }
                         },
                         extension: {
@@ -3281,7 +3253,6 @@ class ExtensionEngineImpl(
                         userScripts: {
                             register: makeAsyncApi("userScripts.register"),
                             unregister: makeAsyncApi("userScripts.unregister"),
-                            update: makeAsyncApi("userScripts.update"),
                             getScripts: makeAsyncApi("userScripts.getScripts"),
                             execute: makeAsyncApi("userScripts.execute"),
                             configureWorld: makeAsyncApi("userScripts.configureWorld"),

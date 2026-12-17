@@ -441,7 +441,7 @@ class ContentScriptManager(
         injectedTracker.remove(hash.toString())
         registrationRecords.keys.filter { it.startsWith("${hash}|") }.forEach { registrationRecords.remove(it) }
 
-        val isEligible = !KiwiDesktopPolicy.isProtectedFromExtensionAccess(url) && !url.startsWith("file://")
+        val isEligible = !url.startsWith("swift:") && !url.startsWith("chrome://") && !url.startsWith("file://")
         if (isEligible) {
             val activeDefinitions = getActiveDefinitions()
             for (def in activeDefinitions) {
@@ -805,7 +805,7 @@ class ContentScriptManager(
     ): String {
         if (documentId != null) return CONTENT_SCRIPT_DOCUMENT_TARGETING_UNSUPPORTED
         if (frameId != 0) return CONTENT_SCRIPT_FRAME_TARGETING_UNSUPPORTED
-        if (KiwiDesktopPolicy.isProtectedFromExtensionAccess(url)) return "SUCCESS"
+        if (url.startsWith("swift:") || url.startsWith("chrome://")) return "SUCCESS"
 
         // 1. Ensure all enabled extensions have their manifest scripts registered in our registry
         for (ext in parsedExtensions) {

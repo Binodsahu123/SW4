@@ -55,11 +55,7 @@ class ExtensionJsBridgeRouter(
     private val serviceWorkerRegistry: ServiceWorkerRegistry? = null,
     private val onReloadRequested: ((String) -> Unit)? = null,
     private val proxyAdapter: ExtensionProxyAdapter? = null,
-    private val fontSettingsAdapter: ExtensionFontSettingsAdapter? = null,
-    private val identityAdapter: ExtensionIdentityAdapter? = null,
-    private val desktopCaptureAdapter: ExtensionDesktopCaptureAdapter? = null,
-    private val devToolsAdapter: ExtensionDevToolsAdapter? = null,
-    private val platformApisAdapter: ExtensionPlatformApisAdapter? = null
+    private val fontSettingsAdapter: ExtensionFontSettingsAdapter? = null
 ) {
     private val appCtx: android.content.Context by lazy {
         context ?: try {
@@ -72,19 +68,19 @@ class ExtensionJsBridgeRouter(
     private val resolvedPermissionManager: PermissionManager by lazy { PermissionManager(appCtx, permissionAdapter) }
     private val resolvedI18nAdapter: ExtensionI18nAdapter by lazy { i18nAdapter ?: ExtensionI18nAdapter(appCtx, registry) }
     private val resolvedPrivacyAdapter: ExtensionPrivacyAdapter by lazy { privacyAdapter ?: ExtensionPrivacyAdapter(appCtx, resolvedPermissionManager, registry, eventManager, tabsAdapter.tabEngine) }
-    private val resolvedContentSettingsAdapter: ExtensionContentSettingsAdapter by lazy { contentSettingsAdapter ?: ExtensionContentSettingsAdapter(appCtx, resolvedPermissionManager, registry, eventManager) }
+    private val resolvedContentSettingsAdapter: ExtensionContentSettingsAdapter by lazy { contentSettingsAdapter ?: ExtensionContentSettingsAdapter(appCtx, resolvedPermissionManager, registry) }
     private val resolvedOffscreenAdapter: ExtensionOffscreenAdapter by lazy { offscreenAdapter ?: ExtensionOffscreenAdapter(appCtx, resolvedPermissionManager, registry) }
     private val resolvedUserScriptsAdapter: ExtensionUserScriptsAdapter by lazy {
         userScriptsAdapter ?: ExtensionUserScriptsAdapter(appCtx, resolvedPermissionManager, registry, scriptingAdapter.worldAwareScriptExecutor)
     }
     private val resolvedPowerAdapter: ExtensionPowerAdapter by lazy { powerAdapter ?: ExtensionPowerAdapter(appCtx, resolvedPermissionManager, registry) }
-    private val resolvedIdentityAdapter: ExtensionIdentityAdapter by lazy { identityAdapter ?: ExtensionIdentityAdapter(appCtx, resolvedPermissionManager, registry) }
+    private val resolvedIdentityAdapter: ExtensionIdentityAdapter by lazy { ExtensionIdentityAdapter(appCtx, resolvedPermissionManager, registry) }
     private val resolvedProxyAdapter: ExtensionProxyAdapter by lazy { proxyAdapter ?: ExtensionProxyAdapter(appCtx, resolvedPermissionManager, registry, eventManager) }
     private val resolvedFontSettingsAdapter: ExtensionFontSettingsAdapter by lazy { fontSettingsAdapter ?: ExtensionFontSettingsAdapter(appCtx, resolvedPermissionManager, registry, eventManager, tabsAdapter.tabEngine) }
-    private val resolvedDesktopCaptureAdapter: ExtensionDesktopCaptureAdapter by lazy { desktopCaptureAdapter ?: ExtensionDesktopCaptureAdapter(appCtx, resolvedPermissionManager, registry) }
-    private val resolvedDevToolsAdapter: ExtensionDevToolsAdapter by lazy { devToolsAdapter ?: ExtensionDevToolsAdapter(appCtx, registry, tabsAdapter.tabEngine) }
+    private val resolvedDesktopCaptureAdapter: ExtensionDesktopCaptureAdapter by lazy { ExtensionDesktopCaptureAdapter(appCtx, resolvedPermissionManager, registry) }
+    private val resolvedDevToolsAdapter: ExtensionDevToolsAdapter by lazy { ExtensionDevToolsAdapter(appCtx, registry, tabsAdapter.tabEngine) }
     private val resolvedPlatformApisAdapter: ExtensionPlatformApisAdapter by lazy {
-        platformApisAdapter ?: ExtensionPlatformApisAdapter(appCtx, registry, resolvedPermissionManager, eventManager)
+        ExtensionPlatformApisAdapter(appCtx, registry, resolvedPermissionManager, eventManager)
     }
     private val resolvedDebuggerAdapter: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter by lazy {
         debuggerAdapter ?: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter(
@@ -248,13 +244,13 @@ class ExtensionJsBridgeRouter(
                         null
                     }
                     api.endsWith(".getBytesInUse") -> {
-                        storageBackend.getBytesInUse(extId, area, args.opt(argIdx), isPrivate, privateSessionId)
+                        storageBackend.getBytesInUse(extId, area, args.opt(1), isPrivate, privateSessionId)
                     }
                     api.endsWith(".getKeys") -> {
                         JSONArray(storageBackend.getKeys(extId, area, isPrivate, privateSessionId))
                     }
                     api.endsWith(".setAccessLevel") -> {
-                        val level = args.optString(argIdx, "TRUSTED_AND_UNTRUSTED_CONTEXTS")
+                        val level = args.optString(1, "TRUSTED_AND_UNTRUSTED_CONTEXTS")
                         storageBackend.setAccessLevel(extId, area, level)
                         null
                     }
@@ -1267,36 +1263,28 @@ class ExtensionJsBridgeRouter(
             else -> sender.contextType.name
         }
 
-        val parsedExtUrl = sender.url?.let {
-            com.swift.browser.extensionengine.origin.ExtensionUrl.parseExtensionUrl(it)
-        }
-        val canonicalDocUrl = if (parsedExtUrl != null) {
-            "chrome-extension://${parsedExtUrl.extensionId}/${parsedExtUrl.resourcePath}"
-        } else {
-            sender.url ?: "$extOrigin/"
-        }
-        val canonicalDocOrigin = if (parsedExtUrl != null) {
-            "chrome-extension://${parsedExtUrl.extensionId}"
-        } else {
-            sender.origin ?: extOrigin
-        }
-        val tabIntId = sender.tabId?.let { TabIdMapper.getIntId(it) } ?: -1
-
         val callerContextId = sender.documentId ?: "${callerContextType.lowercase()}_$cleanId"
-        val fallbackSynthId = "${callerContextType.lowercase()}_$cleanId"
         val callerAlreadyCovered = when (callerContextType) {
             "BACKGROUND" -> candidates.any { it.optString("contextType") == "BACKGROUND" }
             "OFFSCREEN_DOCUMENT" -> candidates.any { it.optString("contextType") == "OFFSCREEN_DOCUMENT" }
-            else -> candidates.any { candidate ->
-                candidate.optString("contextId") == callerContextId ||
-                    (candidate.optString("contextType") == callerContextType &&
-                        candidate.optString("contextId") == fallbackSynthId &&
-                        candidate.optString("documentUrl") == canonicalDocUrl &&
-                        candidate.optInt("tabId", -1) == tabIntId)
-            }
+            else -> candidates.any { it.optString("contextId") == callerContextId }
         }
 
         if (!callerAlreadyCovered) {
+            val parsedExtUrl = sender.url?.let {
+                com.swift.browser.extensionengine.origin.ExtensionUrl.parseExtensionUrl(it)
+            }
+            val canonicalDocUrl = if (parsedExtUrl != null) {
+                "chrome-extension://${parsedExtUrl.extensionId}/${parsedExtUrl.resourcePath}"
+            } else {
+                sender.url ?: "$extOrigin/"
+            }
+            val canonicalDocOrigin = if (parsedExtUrl != null) {
+                "chrome-extension://${parsedExtUrl.extensionId}"
+            } else {
+                sender.origin ?: extOrigin
+            }
+            val tabIntId = sender.tabId?.let { TabIdMapper.getIntId(it) } ?: -1
             val winIntId = sender.windowId ?: if (tabIntId >= 0) (if (sender.isPrivate) 2 else 1) else -1
             candidates.add(JSONObject().apply {
                 put("contextType", callerContextType)

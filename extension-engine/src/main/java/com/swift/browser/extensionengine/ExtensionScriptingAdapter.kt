@@ -107,7 +107,6 @@ class ExtensionScriptingAdapter(
         val effectiveTargetFrames: List<Int> = frameIds
         val effectiveDocumentIds: List<String>? = requestedDocumentIds
 
-        val explicitWorld = spec.has("world")
         val world = spec.optString("world", "ISOLATED").uppercase()
         if (world != "ISOLATED" && world != "MAIN") {
             callback(null, "SCRIPTING_WORLD_UNSUPPORTED")
@@ -119,13 +118,9 @@ class ExtensionScriptingAdapter(
             val errCode = if (!requestedDocumentIds.isNullOrEmpty()) {
                 DOCUMENT_TARGETING_UNSUPPORTED
             } else {
-                "SCRIPTING_FRAME_TARGETING_UNSUPPORTED"
+                FRAME_TARGETING_UNSUPPORTED
             }
             callback(null, errCode)
-            return
-        }
-        if (explicitWorld && world == "ISOLATED" && !nativeFrameWorldSupported) {
-            callback(null, "SCRIPTING_WORLD_UNSUPPORTED")
             return
         }
 
@@ -349,7 +344,7 @@ class ExtensionScriptingAdapter(
         val trackerKey = "${sender.extensionId}_$resolvedTabId"
         val keysSet = tabInsertedStyles[trackerKey]
         if (keysSet == null || !keysSet.contains(cssKey)) {
-            throw IllegalArgumentException("SCRIPTING_REMOVE_CSS_PARTIAL")
+            throw IllegalArgumentException("SCRIPTING_REMOVE_CSS_NOT_FOUND")
         }
         val webView = delegate?.getWebView(resolvedTabId)
         if (webView != null && OrionWebViewScriptingCapabilities.isFrameAndWorldInjectionSupported()) {
@@ -554,7 +549,7 @@ class ExtensionScriptingAdapter(
         if (!hasPerm) {
             return "SecurityError: SCRIPTING_PERMISSION_DENIED"
         }
-        if (KiwiDesktopPolicy.isProtectedFromExtensionAccess(targetUrl) || targetUrl.startsWith("file://")) {
+        if (targetUrl.startsWith("swift:") || targetUrl.startsWith("chrome://") || targetUrl.startsWith("file://")) {
             return "SecurityError: SCRIPTING_HOST_DENIED"
         }
         val hasHostPermission = permissionAdapter.hasHostPermission(extId, targetUrl, sender.isPrivate) ||

@@ -18,11 +18,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class ExtensionOriginSecurityTest {
 
     private lateinit var context: Context
@@ -524,9 +522,8 @@ class ExtensionOriginSecurityTest {
     fun testRequired8_OutsideRootCanonicalPathRejected() {
         val root = tempDir
         val outsideFile = File(context.filesDir, "secret.txt")
-        assertFalse(PathSanitizer.verifyCanonicalContainment(root, outsideFile))
         assertThrows(Exception::class.java) {
-            PathSanitizer.checkCanonicalContainment(root, outsideFile)
+            PathSanitizer.verifyCanonicalContainment(root, outsideFile)
         }
     }
 

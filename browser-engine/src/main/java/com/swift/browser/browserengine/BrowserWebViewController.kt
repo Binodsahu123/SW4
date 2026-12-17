@@ -147,7 +147,7 @@ class BrowserWebViewController(
             // Apply real chrome.fontSettings overrides to this newly created tab WebView.
             // The same runtime is used by ExtensionFontSettingsAdapter for already-open tabs.
             runCatching {
-                com.swift.browser.kiwiextension.KiwiFontSettingsRuntime.applyToWebView(context, this)
+                com.swift.browser.extensionengine.ExtensionFontSettingsRuntime.applyToWebView(context, this)
             }.onFailure { Log.w("BrowserWebViewController", "Unable to apply extension font settings to new WebView", it) }
 
             // Register Web Speech Recognition Bridge
@@ -167,7 +167,7 @@ class BrowserWebViewController(
             // extension-specific world. All extensions in this WebView then share one canonical
             // documentId/frameId namespace.
             runCatching {
-                com.swift.browser.kiwiextension.KiwiWebViewBridge.prepare(this, tabId)
+                com.swift.browser.extensionengine.nativecore.WebViewCanonicalFrameBridge.prepare(this, tabId)
             }.onFailure {
                 Log.w("BrowserWebViewController", "Canonical WebView frame bridge unavailable", it)
             }
@@ -183,8 +183,14 @@ class BrowserWebViewController(
             // This is deliberately done while the WebView is still pristine so document-start
             // bridges exist in every future frame.
             runCatching {
-                com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).initialize()
-                com.swift.browser.kiwiextension.KiwiWebViewBridge.prepareExtensionWorld(this, tabId)
+                val extensionApi = com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context)
+                val engineImpl = extensionApi.extensionManager.engine as? com.swift.browser.extensionengine.ExtensionEngineImpl
+                engineImpl?.registry?.getAllActiveExtensions()?.forEach { ext ->
+                    com.swift.browser.extensionengine.nativecore.WebViewExtensionWorldBridge.prepareExtensionWorld(
+                        this, tabId, ext.id
+                    )
+                }
+                com.swift.browser.extensionengine.nativecore.NativeExtensionCoreBridge.ensureLoaded()
             }.onFailure {
                 Log.w("BrowserWebViewController", "Extension native-world bootstrap unavailable", it)
             }
@@ -366,15 +372,15 @@ class BrowserWebViewController(
                 true
             }
 
-            // Download Listener (with Kiwi Browser style direct .crx / .user.js / x-chrome-extension interception)
+            // Download Listener (with Kiwi Browser style direct .crx extension interception)
             setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
-                if (com.swift.browser.kiwiextension.KiwiWebStoreHelper.isDirectCrxDownloadUrl(
+                if (com.swift.browser.extensionengine.ExtensionWebStoreManager.isDirectCrxDownloadUrl(
                         url = url,
-                        mimeType = mimetype ?: "",
-                        contentDisposition = contentDisposition ?: ""
+                        mimeType = mimetype,
+                        contentDisposition = contentDisposition
                     )
                 ) {
-                    com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
+                    com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context)
                         .promptCrxUrlInstall(url)
                 } else {
                     uiCallbacks.onDownloadRequested(
@@ -420,7 +426,7 @@ class BrowserWebViewController(
                     val currentUrl = view?.url ?: getTab(tabId)?.url.orEmpty()
                     val isPrivate = getTab(tabId)?.isPrivate ?: (view as? BrowserWebView)?.isPrivate ?: false
                     try {
-                        com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
+                        com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context)
                             .handleHttpAuthRequest(
                                 host = targetHost,
                                 port = 0,
@@ -458,24 +464,26 @@ class BrowserWebViewController(
                                 val browserDefault = !com.swift.browser.adblockrustengine.BraveAdBlockEngine
                                     .getInstance(view.context)
                                     .shouldBlockThirdPartyCookiesForPage(url)
-                                val allowThirdParty = com.swift.browser.kiwiextension.KiwiPrivacySettings
+                                val allowThirdParty = com.swift.browser.extensionengine.ExtensionPrivacyAdapter
                                     .resolveThirdPartyCookiesAllowed(view.context, browserDefault)
                                 android.webkit.CookieManager.getInstance()
                                     .setAcceptThirdPartyCookies(view, allowThirdParty)
                             }
                         }
                         runCatching {
-                            com.swift.browser.kiwiextension.KiwiWebViewBridge.onNavigation(view, tabId, url)
+                            com.swift.browser.extensionengine.nativecore.WebViewExtensionWorldBridge.onNavigation(view, tabId, url)
                         }
                         runCatching {
                             com.swift.browser.adblockrustengine.webview.AdBlockWebViewHook.injectCosmeticsAndScriptlets(context, view, url, tabId)
                         }
                         try {
                             val isPrivate = getTab(tabId)?.isPrivate ?: false
-                            val extApi = com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
+                            val extApi = com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context)
+                            extApi.revokeActiveTabForTab(tabId, url)
+                            extApi.applyContentSettingsToWebView(view, url)
                             extApi.onPageStarted(view, url, tabId, isPrivate)
                             com.swift.browser.browserengine.webrtc.WebRtcRuntimeManager
-                                .applyWebRtcIpHandlingPolicyToWebView(view, com.swift.browser.kiwiextension.KiwiPrivacySettings.webRtcPolicy)
+                                .applyWebRtcIpHandlingPolicyToWebView(view, extApi.getWebRtcIpHandlingPolicy())
                         } catch (e: Exception) {
                             e.printStackTrace()
                         }
@@ -508,15 +516,12 @@ class BrowserWebViewController(
                         }
                         try {
                             val isPrivate = getTab(tabId)?.isPrivate ?: false
-                            com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).onPageCommitVisible(view, url, tabId, isPrivate)
+                            com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).onPageCommitVisible(view, url, tabId, isPrivate)
                         } catch (e: Exception) {
                             e.printStackTrace()
                         }
                     }
-                    val isDesktop = try {
-                        val host = android.net.Uri.parse(url).host ?: ""
-                        com.swift.browser.desktopengine.api.DesktopEngineProvider.api.getMode(tabId, host) == com.swift.browser.desktopengine.api.DesktopMode.DESKTOP
-                    } catch(e: Exception) { false }
+                    val isDesktop = try { com.swift.browser.desktopengine.api.DesktopEngineProvider.api.isDesktopMode(android.net.Uri.parse(url).host ?: "") } catch(e: Exception) { false }
                     callbackEngine.onPageCommitVisible(
                         context = context,
                         view = view,
@@ -543,7 +548,7 @@ class BrowserWebViewController(
                         }
                         try {
                             val isPrivate = getTab(tabId)?.isPrivate ?: false
-                            com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).onPageFinished(view, url, tabId, isPrivate)
+                            com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).onPageFinished(view, url, tabId, isPrivate)
                         } catch (e: Exception) {
                             e.printStackTrace()
                         }
@@ -575,7 +580,7 @@ class BrowserWebViewController(
                         }
                         try {
                             val isPrivate = getTab(tabId)?.isPrivate ?: false
-                            com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).doUpdateVisitedHistory(view, url, isReload, tabId, isPrivate)
+                            com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).doUpdateVisitedHistory(view, url, isReload, tabId, isPrivate)
                         } catch (e: Exception) {
                             e.printStackTrace()
                         }
@@ -674,7 +679,7 @@ class BrowserWebViewController(
                             failingUrl,
                             errDesc.ifBlank { "net::ERR_FAILED" }
                         )
-                        com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).onReceivedError(
+                        com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).onReceivedError(
                             view,
                             failingUrl,
                             errCode,
@@ -688,7 +693,7 @@ class BrowserWebViewController(
 
                     if (failingUrl.isBlank() ||
                         failingUrl.startsWith("data:", ignoreCase = true) ||
-                        com.swift.browser.kiwiextension.KiwiExtensionUrl.isExtensionUrl(failingUrl)
+                        com.swift.browser.extensionengine.origin.ExtensionUrl.isExtensionUrl(failingUrl)
                     ) {
                         return
                     }
@@ -755,7 +760,7 @@ class BrowserWebViewController(
                         if (request?.isForMainFrame == true) {
                             WebResourceInterceptionCoordinator.onMainFrameCompleted(context, tabId, failingUrl, statusCode)
                         }
-                        com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).onReceivedHttpError(
+                        com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).onReceivedHttpError(
                             webView = view,
                             url = failingUrl,
                             statusCode = statusCode,
@@ -768,7 +773,7 @@ class BrowserWebViewController(
                     }
                     val isMainFrame = request?.isForMainFrame ?: false
                     if (isMainFrame && statusCode == 404) {
-                        if (!com.swift.browser.kiwiextension.KiwiExtensionUrl.isExtensionUrl(failingUrl)) {
+                        if (!com.swift.browser.extensionengine.origin.ExtensionUrl.isExtensionUrl(failingUrl)) {
                             uiCallbacks.onErrorPageRequested(view, "404", failingUrl)
                         }
                     }
@@ -840,7 +845,7 @@ class BrowserWebViewController(
                     val tabUrl = tabModel?.url ?: ""
                     val checkUrl = origin?.takeIf { it.isNotBlank() } ?: tabUrl
                     val extGeoRule = runCatching {
-                        com.swift.browser.kiwiextension.KiwiExtensionEngineProvider
+                        com.swift.browser.extensionengine.ExtensionEngineApi
                             .getInstance(context)
                             .getExplicitContentSetting("location", checkUrl)
                     }.getOrNull()
@@ -862,7 +867,7 @@ class BrowserWebViewController(
                     val reqUrl = request?.origin?.toString()?.takeIf { it.isNotBlank() } ?: (getTab(tabId)?.url ?: "")
                     if (request != null && reqUrl.isNotBlank()) {
                         val extApi = runCatching {
-                            com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
+                            com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context)
                         }.getOrNull()
                         val resources = request.resources ?: emptyArray()
                         val wantsCamera = resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)

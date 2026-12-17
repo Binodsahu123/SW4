@@ -10,9 +10,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,13 +23,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
 class V8OnlyMv3ServiceWorkerRecoveryTest {
-
-    @Before
-    fun setUpHistoryProvider() {
-        HistoryEngineProvider.initialize(TestHistoryDao())
-    }
 
     @Test
     fun wakeControllerSkipsDomBootstrapCompilationForV8BackendAndSignalsTerminalFailure() {

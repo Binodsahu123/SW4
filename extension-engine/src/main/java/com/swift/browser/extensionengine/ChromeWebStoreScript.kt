@@ -20,9 +20,43 @@ object ChromeWebStoreScript {
                 if (window.__swift_webstore_injected) return;
                 window.__swift_webstore_injected = true;
 
-                // 0. Desktop Chromium navigator + userAgentData polyfill for Chrome Web Store compatibility (Kiwi Browser style)
+                // 0. Desktop Chromium userAgentData polyfill for Chrome Web Store compatibility (Kiwi Browser style)
                 try {
-                    ${KiwiDesktopPolicy.buildDesktopNavigatorShimJs()}
+                    var desktopBrands = [
+                        { brand: "Chromium", version: "134" },
+                        { brand: "Google Chrome", version: "134" },
+                        { brand: "Not:A-Brand", version: "24" }
+                    ];
+                    Object.defineProperty(navigator, 'userAgentData', {
+                        get: function() {
+                            return {
+                                brands: desktopBrands,
+                                mobile: false,
+                                platform: "Linux",
+                                getHighEntropyValues: function(hints) {
+                                    return Promise.resolve({
+                                        architecture: "x86",
+                                        bitness: "64",
+                                        brands: desktopBrands,
+                                        fullVersionList: [
+                                            { brand: "Chromium", version: "134.0.6998.89" },
+                                            { brand: "Google Chrome", version: "134.0.6998.89" },
+                                            { brand: "Not:A-Brand", version: "24.0.0.0" }
+                                        ],
+                                        mobile: false,
+                                        model: "",
+                                        platform: "Linux",
+                                        platformVersion: "6.5.0",
+                                        uaFullVersion: "134.0.6998.89"
+                                    });
+                                },
+                                toJSON: function() {
+                                    return { brands: desktopBrands, mobile: false, platform: "Linux" };
+                                }
+                            };
+                        },
+                        configurable: true
+                    });
                 } catch (e) {}
 
                 function getExtensionIdFromUrl() {

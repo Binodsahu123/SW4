@@ -51,7 +51,6 @@ add_library(swift_extension_core SHARED
     extension_core/apis/kiwi_settings_language_overrides_api.cpp
     extension_core/apis/kiwi_automation_webview_store_api.cpp
     extension_core/kiwi_extension_service_core.cpp
-    extension_core/kiwi_manifest_handler.cpp
     extension_core/isolated_world_manager.cpp
     extension_core/main_world_executor.cpp
     extension_core/extension_core_jni.cpp

@@ -9,10 +9,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class ExtensionPart9Part10Test {
 
     private lateinit var context: Context
@@ -178,17 +176,6 @@ class ExtensionPart9Part10Test {
 
             override fun executeScriptOnTab(tabId: String, code: String, callback: (String?) -> Unit) {
                 callback("{\"status\":\"success\",\"result\":15}")
-            }
-
-            override fun executeExtensionScript(
-                extensionId: String,
-                target: ScriptExecutionTarget,
-                code: String,
-                isFunction: Boolean,
-                argsJson: String,
-                callback: (JSONArray?, String?) -> Unit
-            ) {
-                callback(JSONArray().put(JSONObject().put("frameId", 0).put("result", 15)), null)
             }
         }
 

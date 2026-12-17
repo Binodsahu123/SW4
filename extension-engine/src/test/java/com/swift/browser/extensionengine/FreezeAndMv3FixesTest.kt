@@ -10,15 +10,12 @@ import com.swift.browser.extensionengine.resources.ExtensionResourceResolver
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
-import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -27,7 +24,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class FreezeAndMv3FixesTest {
 
     private lateinit var context: Context
@@ -40,9 +36,7 @@ class FreezeAndMv3FixesTest {
 
     @Before
     fun setUp() {
-        resetExtensionSingletonsForTest()
         context = ApplicationProvider.getApplicationContext()
-        HistoryEngineProvider.initialize(TestHistoryDao())
         registry = ExtensionRegistryImpl()
         permissionAdapter = ExtensionPermissionAdapter(context).apply {
             setRegistry(registry)
@@ -53,11 +47,6 @@ class FreezeAndMv3FixesTest {
         messageBus = MessageBus()
         portManager = PortManager(messageBus)
         dnrAdapter = ExtensionDnrAdapter(permissionAdapter, registry, ExtensionDnrRuleStore(context))
-    }
-
-    @After
-    fun tearDown() {
-        resetExtensionSingletonsForTest()
     }
 
     private fun createMv3Extension(

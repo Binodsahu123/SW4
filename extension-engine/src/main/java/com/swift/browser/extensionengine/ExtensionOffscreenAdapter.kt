@@ -337,7 +337,6 @@ class ExtensionOffscreenAdapter(
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
-            userAgentString = KiwiDesktopPolicy.DESKTOP_USER_AGENT
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             allowFileAccess = false

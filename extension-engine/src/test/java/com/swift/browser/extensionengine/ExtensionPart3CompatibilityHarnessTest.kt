@@ -12,13 +12,10 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class ExtensionPart3CompatibilityHarnessTest {
 
     private lateinit var context: Context
@@ -42,7 +39,6 @@ class ExtensionPart3CompatibilityHarnessTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        HistoryEngineProvider.initialize(TestHistoryDao())
         registry = ExtensionRegistryImpl()
         messageBus = MessageBus()
         permissionManager = PermissionManager(context, ExtensionPermissionAdapter(context))
@@ -76,16 +72,6 @@ class ExtensionPart3CompatibilityHarnessTest {
             override fun downloadFile(url: String, filename: String?) {}
             override fun getActiveTabId(): String? = "1"
             override fun executeScriptOnTab(tabId: String, code: String, callback: (String?) -> Unit) { callback(null) }
-            override fun executeExtensionScript(
-                extensionId: String,
-                target: ScriptExecutionTarget,
-                code: String,
-                isFunction: Boolean,
-                argsJson: String,
-                callback: (JSONArray?, String?) -> Unit
-            ) {
-                callback(JSONArray().put(JSONObject().put("frameId", 0).put("result", JSONObject.NULL)), null)
-            }
             override fun checkExtensionPermission(extensionId: String, permission: String, callback: (Boolean) -> Unit) { callback(true) }
         }
         permissionAdapter = ExtensionPermissionAdapter(context).apply {

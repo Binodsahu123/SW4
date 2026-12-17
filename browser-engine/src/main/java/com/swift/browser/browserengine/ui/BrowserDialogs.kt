@@ -374,8 +374,12 @@ fun ExtensionsManagementDialog(
     onDismiss: () -> Unit
 ) {
     if (!show) return
-    com.swift.browser.kiwiextension.ui.KiwiExtensionsManagerSheet(
+    val context = LocalContext.current
+    val api = remember(context) { com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context) }
+
+    com.swift.browser.extensionengine.ui.ExtensionsOverlay(
         show = show,
+        api = api,
         onDismiss = onDismiss
     )
 }

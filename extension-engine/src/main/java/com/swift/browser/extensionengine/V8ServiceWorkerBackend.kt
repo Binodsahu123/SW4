@@ -875,7 +875,6 @@ class V8ServiceWorkerBackend(
         callbackId: String?,
         targetTabId: String?
     ) {
-        if (message.optString("type") == "EVENT_DISPATCH") return
         val targetExtId = message.optString("__targetExtensionId__", message.optString("__targetExtensionId", extensionId)).lowercase().trim()
         // ExtensionMessageRouter sends a structured transport envelope. Unwrap it once at
         // the V8 backend boundary so extension code receives the same message object as Chrome.
@@ -1406,11 +1405,7 @@ class V8ServiceWorkerBackend(
             )
             var modifyRules = emptyList<DnrHeader>()
             var responseRules = emptyList<DnrHeader>()
-            var decision: WebRequestInterceptResult = if (KiwiDesktopPolicy.isProtectedFromExtensionAccess(currentUrl)) {
-                WebRequestInterceptResult.Continue
-            } else {
-                adapter?.interceptRequest(requestContext) ?: WebRequestInterceptResult.Continue
-            }
+            var decision: WebRequestInterceptResult = adapter?.interceptRequest(requestContext) ?: WebRequestInterceptResult.Continue
             while (decision is WebRequestInterceptResult.Redirect) {
                 val target = decision.redirectUrl
                 if (target.isBlank() || target == currentUrl || redirectChain.contains(target) || redirectCount >= 10) {
@@ -1423,11 +1418,7 @@ class V8ServiceWorkerBackend(
                 redirectChain.add(target)
                 currentUrl = target
                 requestContext = requestContext.copy(url = currentUrl, redirectChain = redirectChain.toList())
-                decision = if (KiwiDesktopPolicy.isProtectedFromExtensionAccess(currentUrl)) {
-                    WebRequestInterceptResult.Continue
-                } else {
-                    adapter?.interceptRequest(requestContext) ?: WebRequestInterceptResult.Continue
-                }
+                decision = adapter?.interceptRequest(requestContext) ?: WebRequestInterceptResult.Continue
             }
             if (decision is WebRequestInterceptResult.Blocked) {
                 adapter?.notifyEvent("onErrorOccurred", requestContext, JSONObject().put("error", "net::ERR_BLOCKED_BY_CLIENT"))
@@ -1442,21 +1433,8 @@ class V8ServiceWorkerBackend(
             }
             backendScope.launch {
                 try {
-                    val effectiveHeaders = LinkedHashMap<String, String>(currentHeaders)
-                    if (effectiveHeaders.keys.none { it.equals("user-agent", ignoreCase = true) }) {
-                        effectiveHeaders["User-Agent"] = KiwiDesktopPolicy.DESKTOP_USER_AGENT
-                    }
-                    if (effectiveHeaders.keys.none { it.equals("sec-ch-ua", ignoreCase = true) }) {
-                        effectiveHeaders["Sec-CH-UA"] = KiwiDesktopPolicy.DESKTOP_SEC_CH_UA
-                    }
-                    if (effectiveHeaders.keys.none { it.equals("sec-ch-ua-mobile", ignoreCase = true) }) {
-                        effectiveHeaders["Sec-CH-UA-Mobile"] = KiwiDesktopPolicy.DESKTOP_SEC_CH_UA_MOBILE
-                    }
-                    if (effectiveHeaders.keys.none { it.equals("sec-ch-ua-platform", ignoreCase = true) }) {
-                        effectiveHeaders["Sec-CH-UA-Platform"] = KiwiDesktopPolicy.DESKTOP_SEC_CH_UA_PLATFORM
-                    }
                     val builder = Request.Builder().url(currentUrl)
-                    effectiveHeaders.forEach { (key, value) -> builder.header(key, value) }
+                    currentHeaders.forEach { (key, value) -> builder.header(key, value) }
                     val contentType = originalHeaders.entries
                         .firstOrNull { it.key.equals("content-type", ignoreCase = true) }
                         ?.value
@@ -1538,9 +1516,7 @@ class V8ServiceWorkerBackend(
                 return
             }
             val protocols = spec.optJSONArray("protocols")
-            val reqBuilder = Request.Builder()
-                .url(wsUrl)
-                .header("User-Agent", KiwiDesktopPolicy.DESKTOP_USER_AGENT)
+            val reqBuilder = Request.Builder().url(wsUrl)
             if (protocols != null && protocols.length() > 0) {
                 val protoList = (0 until protocols.length()).mapNotNull {
                     protocols.optString(it, "").trim().takeIf { p -> p.isNotEmpty() }

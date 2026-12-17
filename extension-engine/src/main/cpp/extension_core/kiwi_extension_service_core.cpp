@@ -1,7 +1,5 @@
 #include "kiwi_extension_service_core.h"
 #include "kiwi_dnr_matcher.h"
-#include "kiwi_extension_ui_prefs_core.h"
-#include "kiwi_manifest_handler.h"
 #include "kiwi_script_injection_engine.h"
 
 #include <sstream>
@@ -49,8 +47,6 @@ bool KiwiExtensionServiceCore::RemoveExtensionImmediately(const std::string& ext
     if (extensionId.empty()) return false;
     KiwiScriptInjectionEngine::GetInstance().UnregisterExtensionScripts(extensionId);
     KiwiDnrMatcher::GetInstance().ClearExtensionRules(extensionId);
-    KiwiManifestHandler::GetInstance().UnregisterExtension(extensionId);
-    KiwiExtensionUiPrefsCore::GetInstance().ClearExtension(extensionId);
 
     std::lock_guard<std::mutex> lock(m_mutex);
     return m_extensions.erase(extensionId) > 0;

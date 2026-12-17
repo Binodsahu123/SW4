@@ -19,7 +19,6 @@
 #include "kiwi_extension_ui_prefs_core.h"
 #include "kiwi_vpn_declarative_core.h"
 #include "kiwi_extension_service_core.h"
-#include "kiwi_manifest_handler.h"
 #include "kiwi_script_injection_engine.h"
 #include "kiwi_url_pattern_matcher.h"
 
@@ -907,129 +906,6 @@ Java_com_swift_browser_extensionengine_nativecore_NativeExtensionCoreBridge_nati
             JString(env, extId), JString(env, state)) ? JNI_TRUE : JNI_FALSE;
     } catch (...) {
         return JNI_FALSE;
-    }
-}
-
-extern "C" JNIEXPORT void JNICALL
-Java_com_swift_browser_extensionengine_nativecore_NativeExtensionCoreBridge_nativeRegisterManifestMetadata(
-    JNIEnv* env, jobject,
-    jstring extId, jint manifestVersion, jstring name, jstring version, jstring defaultLocale,
-    jint incognitoMode, jstring extensionPagesCsp, jstring sandboxCsp, jstring sandboxPagesJoined,
-    jstring optionsPage, jboolean optionsOpenInTab,
-    jstring defaultPopup, jstring defaultTitle,
-    jstring backgroundServiceWorker, jboolean backgroundIsModule,
-    jstring backgroundPage, jboolean backgroundPersistent,
-    jstring warEntriesEncoded) {
-    try {
-        auto splitLines = [](const std::string& raw) {
-            std::vector<std::string> out;
-            std::istringstream iss(raw);
-            std::string line;
-            while (std::getline(iss, line)) {
-                if (!line.empty()) out.push_back(line);
-            }
-            return out;
-        };
-        auto splitPipe = [](const std::string& raw) {
-            std::vector<std::string> out;
-            std::istringstream iss(raw);
-            std::string item;
-            while (std::getline(iss, item, '|')) {
-                if (!item.empty()) out.push_back(item);
-            }
-            return out;
-        };
-
-        swift::extension::KiwiManifestMetadata meta;
-        meta.extensionId = JString(env, extId);
-        meta.manifestVersion = static_cast<int32_t>(manifestVersion);
-        meta.name = JString(env, name);
-        meta.version = JString(env, version);
-        meta.defaultLocale = JString(env, defaultLocale);
-        if (incognitoMode == 1) meta.incognitoMode = swift::extension::KiwiIncognitoMode::SPLIT;
-        else if (incognitoMode == 2) meta.incognitoMode = swift::extension::KiwiIncognitoMode::NOT_ALLOWED;
-        else meta.incognitoMode = swift::extension::KiwiIncognitoMode::SPANNING;
-
-        meta.extensionPagesCsp = JString(env, extensionPagesCsp);
-        meta.sandboxCsp = JString(env, sandboxCsp);
-        meta.sandboxPages = splitLines(JString(env, sandboxPagesJoined));
-        meta.optionsPage = JString(env, optionsPage);
-        meta.optionsOpenInTab = (optionsOpenInTab == JNI_TRUE);
-        meta.defaultPopup = JString(env, defaultPopup);
-        meta.defaultTitle = JString(env, defaultTitle);
-        meta.backgroundServiceWorker = JString(env, backgroundServiceWorker);
-        meta.backgroundIsModule = (backgroundIsModule == JNI_TRUE);
-        meta.backgroundPage = JString(env, backgroundPage);
-        meta.backgroundPersistent = (backgroundPersistent == JNI_TRUE);
-
-        // Format per line: resources_pipe \t matches_pipe \t extIds_pipe \t allowAll(0|1) \t useDynamic(0|1)
-        for (const auto& line : splitLines(JString(env, warEntriesEncoded))) {
-            std::vector<std::string> cols;
-            std::istringstream rowStream(line);
-            std::string col;
-            while (std::getline(rowStream, col, '\t')) {
-                cols.push_back(col);
-            }
-            if (cols.empty()) continue;
-            swift::extension::KiwiWebAccessibleResourceEntry entry;
-            entry.resources = splitPipe(cols[0]);
-            if (cols.size() > 1) entry.matches = splitPipe(cols[1]);
-            if (cols.size() > 2) entry.extensionIds = splitPipe(cols[2]);
-            if (cols.size() > 3) entry.allowAllExtensions = (cols[3] == "1");
-            if (cols.size() > 4) entry.useDynamicUrl = (cols[4] == "1");
-            if (!entry.resources.empty()) {
-                meta.webAccessibleResources.push_back(std::move(entry));
-            }
-        }
-
-        swift::extension::KiwiManifestHandler::GetInstance().RegisterManifestMetadata(meta);
-    } catch (...) {
-        // Keep JNI boundary exception-safe.
-    }
-}
-
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_swift_browser_extensionengine_nativecore_NativeExtensionCoreBridge_nativeIsResourceWebAccessible(
-    JNIEnv* env, jobject, jstring extId, jstring relativePath, jstring initiatorUrl) {
-    try {
-        return swift::extension::KiwiManifestHandler::GetInstance().IsResourceWebAccessible(
-            JString(env, extId), JString(env, relativePath), JString(env, initiatorUrl))
-            ? JNI_TRUE : JNI_FALSE;
-    } catch (...) {
-        return JNI_FALSE;
-    }
-}
-
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_swift_browser_extensionengine_nativecore_NativeExtensionCoreBridge_nativeGetResourceCsp(
-    JNIEnv* env, jobject, jstring extId, jstring relativePath) {
-    try {
-        return ToJString(env, swift::extension::KiwiManifestHandler::GetInstance().GetResourceCsp(
-            JString(env, extId), JString(env, relativePath)));
-    } catch (...) {
-        return ToJString(env, swift::extension::KiwiManifestHandler::DefaultExtensionPagesCsp());
-    }
-}
-
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_swift_browser_extensionengine_nativecore_NativeExtensionCoreBridge_nativeIsIncognitoAllowed(
-    JNIEnv* env, jobject, jstring extId) {
-    try {
-        return swift::extension::KiwiManifestHandler::GetInstance().IsIncognitoAllowed(
-            JString(env, extId)) ? JNI_TRUE : JNI_FALSE;
-    } catch (...) {
-        return JNI_TRUE;
-    }
-}
-
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_swift_browser_extensionengine_nativecore_NativeExtensionCoreBridge_nativeGetManifestMetadataJson(
-    JNIEnv* env, jobject, jstring extId) {
-    try {
-        return ToJString(env, swift::extension::KiwiManifestHandler::GetInstance().BuildManifestMetadataJson(
-            JString(env, extId)));
-    } catch (...) {
-        return ToJString(env, "{}");
     }
 }
 

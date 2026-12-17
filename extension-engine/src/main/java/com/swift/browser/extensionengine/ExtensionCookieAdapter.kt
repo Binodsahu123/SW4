@@ -425,11 +425,13 @@ class ExtensionCookieAdapter(
         } else emptyList()
 
         for (t in normalTabs) {
-            normalTabIds.put(TabIdMapper.getIntId(t.id))
+            val idInt = t.id.toIntOrNull()
+            if (idInt != null) normalTabIds.put(idInt) else normalTabIds.put(t.id)
         }
 
         for (t in privateTabs) {
-            privateTabIds.put(TabIdMapper.getIntId(t.id))
+            val idInt = t.id.toIntOrNull()
+            if (idInt != null) privateTabIds.put(idInt) else privateTabIds.put(t.id)
         }
 
         val result = JSONArray()

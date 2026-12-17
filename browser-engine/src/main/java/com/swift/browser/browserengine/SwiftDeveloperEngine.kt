@@ -50,33 +50,30 @@ object SwiftDeveloperEngine {
 
     fun initFromPrefs(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(
-            "kiwi_extension_prefs",
+            com.swift.browser.extensionengine.ExtensionEngineApi.PREFS_NAME,
             Context.MODE_PRIVATE
         )
         val enabled = prefs.getBoolean(
-            "developer_mode_enabled",
+            com.swift.browser.extensionengine.ExtensionEngineApi.PREF_DEVELOPER_MODE,
             false
         )
         isDeveloperModeEnabled.value = enabled
-        com.swift.browser.kiwiextension.KiwiExtensionEngineProvider
-            .getInstance(context.applicationContext)
-            .initialize()
         Log.d(TAG, "Initializing SwiftDeveloperEngine preferences (developerMode=$enabled).")
     }
 
     fun setDeveloperModeEnabled(context: Context, enabled: Boolean) {
         val appContext = context.applicationContext
         appContext.getSharedPreferences(
-            "kiwi_extension_prefs",
+            com.swift.browser.extensionengine.ExtensionEngineApi.PREFS_NAME,
             Context.MODE_PRIVATE
         ).edit().putBoolean(
-            "developer_mode_enabled",
+            com.swift.browser.extensionengine.ExtensionEngineApi.PREF_DEVELOPER_MODE,
             enabled
         ).apply()
         isDeveloperModeEnabled.value = enabled
-        com.swift.browser.kiwiextension.KiwiExtensionEngineProvider
+        com.swift.browser.extensionengine.ExtensionEngineApi
             .getInstance(appContext)
-            .initialize()
+            .setDeveloperModeEnabled(enabled)
         Log.d(TAG, "Developer mode set to $enabled")
     }
 

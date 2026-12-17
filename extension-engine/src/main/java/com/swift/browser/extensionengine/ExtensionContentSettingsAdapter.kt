@@ -17,8 +17,7 @@ import java.util.WeakHashMap
 class ExtensionContentSettingsAdapter(
     private val context: Context,
     private val permissionManager: PermissionManager,
-    private val registry: ExtensionRegistry,
-    private val eventManager: EventManager? = null
+    private val registry: ExtensionRegistry
 ) {
     private val prefs: SharedPreferences by lazy {
         context.getSharedPreferences("extension_content_settings", Context.MODE_PRIVATE)
@@ -243,10 +242,6 @@ class ExtensionContentSettingsAdapter(
     private fun notifySettingsChanged(contentType: String, pattern: String?, setting: String?) {
         onContentSettingsChanged?.invoke(contentType, pattern, setting)
         changeListeners.forEach { it(contentType, pattern, setting) }
-        eventManager?.triggerEvent("contentSettings.$contentType.onChange", JSONObject().apply {
-            if (pattern != null) put("primaryPattern", pattern)
-            if (setting != null) put("setting", setting)
-        })
     }
 
     fun getResourceIdentifiers(sender: ExtensionSender, contentType: String): JSONArray {

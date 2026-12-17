@@ -132,9 +132,7 @@ class ExtensionBookmarksAdapter(
             val title = if (changes.has("title")) changes.getString("title") else node.title
             treeStore.updateBookmark(id, title = title)
         } else {
-            val existing = allBookmarks.find { it.id.toString() == id }
-                ?: id.toIntOrNull()?.let { bookmarkApi.getBookmarkById(it) }
-                ?: throw IllegalArgumentException("BOOKMARK_NOT_FOUND")
+            val existing = allBookmarks.find { it.id.toString() == id } ?: throw IllegalArgumentException("BOOKMARK_NOT_FOUND")
             val title = if (changes.has("title")) changes.getString("title") else existing.title
             val url = if (changes.has("url")) changes.getString("url") else existing.url
             if (!validUrl(url)) throw IllegalArgumentException("BOOKMARK_INVALID_URL")
@@ -174,11 +172,7 @@ class ExtensionBookmarksAdapter(
         val subtreeIds = treeStore.allNodes().filter { candidate ->
             candidate.id == id || candidate.id in collectDescendants(id)
         }.map { it.id }.toSet()
-        subtreeIds.forEach { targetId ->
-            val target = allBookmarks.find { it.id.toString() == targetId }
-                ?: targetId.toIntOrNull()?.let { bookmarkApi.getBookmarkById(it) }
-            if (target != null) bookmarkApi.deleteBookmark(target)
-        }
+        allBookmarks.filter { it.id.toString() in subtreeIds }.forEach { bookmarkApi.deleteBookmark(it) }
         treeStore.remove(id)
         eventManager.triggerEvent("bookmarks.onRemoved", JSONObject().put("id", id).put("removeInfo", JSONObject().put("parentId", parentId).put("index", index)))
         return JSONObject().put("id", id)

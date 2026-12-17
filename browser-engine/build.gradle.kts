@@ -65,9 +65,7 @@ dependencies {
     implementation(project(":notification-engine"))
     implementation(project(":backup-engine"))
     implementation(project(":network-stats-engine"))
-    // Legacy extension engine commented out as requested; using :kiwi-extension-engine
-    // implementation(project(":extension-engine"))
-    implementation(project(":kiwi-extension-engine"))
+    implementation(project(":extension-engine"))
     implementation(project(":network-core"))
     implementation(project(":analytics-core"))
     implementation(project(":download-ui-engine"))

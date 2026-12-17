@@ -196,7 +196,6 @@ class ExtensionWebRequestAdapter(
     }
 
     fun notifyEvent(eventName: String, request: ExtensionNetworkRequestContext, extraDetails: JSONObject? = null) {
-        if (KiwiDesktopPolicy.isProtectedFromExtensionAccess(request.url)) return
         val enabledExts = registry.getEnabledExtensions()
         val cleanEvent = if (eventName.startsWith("webRequest.")) eventName else "webRequest.$eventName"
 
@@ -260,9 +259,6 @@ class ExtensionWebRequestAdapter(
         request: ExtensionNetworkRequestContext,
         dispatchBeforeRequest: Boolean = true
     ): WebRequestInterceptResult {
-        if (KiwiDesktopPolicy.isProtectedFromExtensionAccess(request.url)) {
-            return WebRequestInterceptResult.Continue
-        }
         val dnrMatch = dnrAdapter.evaluateRequest(
             url = request.url,
             resourceType = request.resourceType,

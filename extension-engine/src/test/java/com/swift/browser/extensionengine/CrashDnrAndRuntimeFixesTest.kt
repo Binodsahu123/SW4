@@ -7,14 +7,11 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class CrashDnrAndRuntimeFixesTest {
 
     private lateinit var context: Context
@@ -28,7 +25,6 @@ class CrashDnrAndRuntimeFixesTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        HistoryEngineProvider.initialize(TestHistoryDao())
         registry = ExtensionRegistryImpl()
         permissionAdapter = ExtensionPermissionAdapter(context).apply {
             setRegistry(registry)

@@ -34,21 +34,21 @@ object WebRtcRuntimeManager {
     // Chrome privacy.network.webRTCIPHandlingPolicy synced from extension-engine
     @Volatile
     private var webRtcIpHandlingPolicy: String =
-        com.swift.browser.kiwiextension.KiwiPrivacySettings.POLICY_DEFAULT
+        com.swift.browser.extensionengine.ExtensionPrivacyAdapter.POLICY_DEFAULT
 
     private var isPrivacyPolicyListenerRegistered = false
 
     fun getWebRtcIpHandlingPolicy(): String = webRtcIpHandlingPolicy
 
     fun setWebRtcIpHandlingPolicy(policy: String) {
-        val normalized = com.swift.browser.kiwiextension.KiwiPrivacySettings
+        val normalized = com.swift.browser.extensionengine.ExtensionPrivacyAdapter
             .normalizeWebRtcIpHandlingPolicy(policy)
         webRtcIpHandlingPolicy = normalized
         Log.i(TAG, "Updated WebRTC IP handling policy: $normalized")
     }
 
     fun applyWebRtcIpHandlingPolicyToWebView(webView: WebView, policy: String = webRtcIpHandlingPolicy) {
-        val normalized = com.swift.browser.kiwiextension.KiwiPrivacySettings
+        val normalized = com.swift.browser.extensionengine.ExtensionPrivacyAdapter
             .normalizeWebRtcIpHandlingPolicy(policy)
         webRtcIpHandlingPolicy = normalized
         val safeJs = "window.__swift_webrtc_ip_policy = '$normalized';"
@@ -82,10 +82,12 @@ object WebRtcRuntimeManager {
             if (!isPrivacyPolicyListenerRegistered) {
                 isPrivacyPolicyListenerRegistered = true
                 runCatching {
-                    val initialPolicy = com.swift.browser.kiwiextension.KiwiPrivacySettings.webRtcPolicy
+                    val initialPolicy = com.swift.browser.extensionengine.ExtensionEngineApi
+                        .getInstance(context)
+                        .getWebRtcIpHandlingPolicy()
                     setWebRtcIpHandlingPolicy(initialPolicy)
                 }
-                com.swift.browser.kiwiextension.KiwiPrivacySettings.addWebRtcPolicyListener { policy ->
+                com.swift.browser.extensionengine.ExtensionPrivacyAdapter.addWebRtcPolicyListener { policy ->
                     setWebRtcIpHandlingPolicy(policy)
                 }
             }

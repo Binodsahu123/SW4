@@ -199,9 +199,7 @@ dependencies {
   implementation(project(":cookie-engine"))
   implementation(project(":tab-engine"))
   implementation(project(":search-engine"))
-  // Legacy extension engine commented out as requested; using :kiwi-extension-engine
-  // implementation(project(":extension-engine"))
-  implementation(project(":kiwi-extension-engine"))
+  implementation(project(":extension-engine"))
   implementation(project(":permission-engine"))
   implementation(project(":translate-engine"))
   implementation(project(":notification-engine"))

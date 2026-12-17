@@ -97,7 +97,7 @@ object BrowserWebViewSettings {
                 val browserDefault = !com.swift.browser.adblockrustengine.BraveAdBlockEngine
                     .getInstance(webView.context)
                     .shouldBlockThirdPartyCookiesForPage(null)
-                val allowThirdParty = com.swift.browser.kiwiextension.KiwiPrivacySettings
+                val allowThirdParty = com.swift.browser.extensionengine.ExtensionPrivacyAdapter
                     .resolveThirdPartyCookiesAllowed(webView.context, browserDefault)
                 cookieEngine.setAcceptThirdPartyCookies(webView, allowThirdParty)
             }

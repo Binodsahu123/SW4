@@ -99,15 +99,301 @@ open class BrowserViewModel(
     val repo: com.swift.browser.data.BrowserRepository? = null,
     val preferenceManager: com.swift.browser.databasecore.PreferenceManager? = null
 ) : ViewModel() {
-    val extensionApi: com.swift.browser.kiwiextension.KiwiExtensionEngine? by lazy {
+        val extensionApi: com.swift.browser.extensionengine.ExtensionEngineApi? by lazy {
         com.swift.browser.analyticscore.StartupTracker.recordStage(
             stage = "EXTENSION_ENGINE_CREATE",
-            className = "KiwiExtensionEngineProvider",
+            className = "ExtensionEngineApi",
             methodName = "getInstance"
         )
         app?.let {
-            val api = com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(it)
-            api.initialize()
+            val api = com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(it)
+            api.delegate = object : com.swift.browser.extensionengine.BrowserDelegate {
+                private fun resolveTabUuid(tabId: String): String {
+                    return com.swift.browser.extensionengine.TabIdMapper.getUuidFromString(tabId)
+                }
+
+                override fun queryTabs(queryInfo: org.json.JSONObject): org.json.JSONArray {
+                    if (queryInfo.optBoolean("topSites", false)) {
+                        val result = org.json.JSONArray()
+                        val items = topSites.value
+                        for (site in items) {
+                            if (!site.isHidden) {
+                                result.put(org.json.JSONObject().apply {
+                                    put("url", site.url)
+                                    put("title", site.title)
+                                })
+                            }
+                        }
+                        return result
+                    }
+                    val result = org.json.JSONArray()
+                    val activeId = tabEngine.activeTabId.value
+                    val seen = HashSet<String>()
+                    val allTabs = tabEngine.groups.value.flatMap { it.tabs }.filter { seen.add(it.id) }
+                    val filterActive = if (queryInfo.has("active")) queryInfo.optBoolean("active") else null
+                    val filterIncognito = if (queryInfo.has("incognito")) queryInfo.optBoolean("incognito") else null
+                    val filterUrl = queryInfo.optString("url", "").takeIf { it.isNotBlank() }
+
+                    allTabs.forEachIndexed { idx, tab ->
+                        val isActive = tab.id == activeId
+                        if (filterActive != null && isActive != filterActive) return@forEachIndexed
+                        if (filterIncognito != null && tab.isIncognito != filterIncognito) return@forEachIndexed
+                        if (filterUrl != null && !com.swift.browser.extensionengine.ExtensionMatchPattern(filterUrl).matches(tab.url)) {
+                            return@forEachIndexed
+                        }
+                        val numericId = com.swift.browser.extensionengine.TabIdMapper.getIntId(tab.id)
+                        result.put(org.json.JSONObject().apply {
+                            put("id", numericId)
+                            put("uuid", tab.id)
+                            put("index", idx)
+                            put("windowId", 1)
+                            put("active", isActive)
+                            put("highlighted", isActive)
+                            put("incognito", tab.isIncognito)
+                            put("url", tab.url)
+                            put("title", tab.title)
+                            put("status", "complete")
+                        })
+                    }
+                    return result
+                }
+                override fun createTab(url: String, active: Boolean) {
+                    val trimmed = url.trim()
+                    val parsedExt = com.swift.browser.extensionengine.origin.ExtensionUrl.parseExtensionUrl(trimmed)
+                    val targetUrl = when {
+                        parsedExt != null -> com.swift.browser.extensionengine.origin.ExtensionUrl.toWebViewUrl(
+                            parsedExt.extensionId,
+                            parsedExt.resourcePath
+                        )
+                        trimmed.startsWith("http://", ignoreCase = true) ||
+                            trimmed.startsWith("https://", ignoreCase = true) ||
+                            trimmed.startsWith("about:", ignoreCase = true) ||
+                            trimmed.startsWith("swift://", ignoreCase = true) -> trimmed
+                        else -> searchEngine.processInput(trimmed)
+                    }
+                    val newTab = tabEngine.createTab(targetUrl, targetUrl)
+                    if (active) tabEngine.switchTab(newTab.id)
+                    api.notifyTabCreated(newTab.id, targetUrl)
+                    if (active) api.notifyTabActivated(newTab.id)
+                }
+                override fun removeTab(tabId: String) {
+                    val uuid = resolveTabUuid(tabId)
+                    if (uuid.isNotBlank()) tabEngine.closeTab(uuid)
+                }
+                override fun reloadTab(tabId: String) {
+                    val uuid = resolveTabUuid(tabId)
+                    if (uuid.isNotBlank()) {
+                        ErrorPageEngine.reloadOrRecover(tabEngine.getWebView(uuid), uuid)
+                    }
+                }
+                override fun updateTab(tabId: String, url: String) {
+                    val uuid = resolveTabUuid(tabId)
+                    if (uuid.isNotBlank()) {
+                        val parsedExt = com.swift.browser.extensionengine.origin.ExtensionUrl.parseExtensionUrl(url)
+                        val resolvedUrl = if (parsedExt != null) {
+                            com.swift.browser.extensionengine.origin.ExtensionUrl.toWebViewUrl(
+                                parsedExt.extensionId,
+                                parsedExt.resourcePath
+                            )
+                        } else url
+                        tabEngine.updateTab(uuid) { it.copy(url = resolvedUrl) }
+                        tabEngine.getWebView(uuid)?.post { tabEngine.getWebView(uuid)?.loadUrl(resolvedUrl) }
+                    }
+                }
+                override fun showNotification(title: String, message: String) {
+                    runCatching {
+                        val nm = it.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                        if (nm != null) {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                val channel = android.app.NotificationChannel(
+                                    "swift_ext_notifications",
+                                    "Extension Notifications",
+                                    android.app.NotificationManager.IMPORTANCE_DEFAULT
+                                )
+                                nm.createNotificationChannel(channel)
+                            }
+                            val notif = androidx.core.app.NotificationCompat.Builder(it, "swift_ext_notifications")
+                                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                                .setContentTitle(title.ifBlank { "Extension" })
+                                .setContentText(message)
+                                .setAutoCancel(true)
+                                .build()
+                            nm.notify((System.currentTimeMillis() and 0x7FFFFFFF).toInt(), notif)
+                        }
+                    }
+                }
+                override fun downloadFile(url: String, filename: String?) {
+                    if (url.isBlank()) return
+                    val resolvedName = filename?.takeIf { it.isNotBlank() }
+                        ?: url.substringAfterLast('/').substringBefore('?').ifBlank { "download" }
+                    viewModelScope.launch {
+                        runCatching {
+                            downloadEngine.startDownload(url, resolvedName, "*/*", 3)
+                        }
+                    }
+                }
+                override fun getActiveTabId(): String? = tabEngine.activeTabId.value
+                override fun getWebView(tabId: String): android.webkit.WebView? =
+                    tabEngine.getWebView(resolveTabUuid(tabId))
+                override fun executeScriptOnTab(tabId: String, code: String, callback: (String?) -> Unit) {
+                    val uuid = resolveTabUuid(tabId)
+                    if (uuid.isNotBlank()) {
+                        val wv = tabEngine.getWebView(uuid)
+                        wv?.post {
+                            wv.evaluateJavascript(code, callback)
+                        } ?: callback(null)
+                    } else callback(null)
+                }
+                override fun executeExtensionScript(
+                    extensionId: String,
+                    target: com.swift.browser.extensionengine.ScriptExecutionTarget,
+                    code: String,
+                    isFunction: Boolean,
+                    argsJson: String,
+                    callback: (org.json.JSONArray?, String?) -> Unit
+                ) {
+                    val uuid = resolveTabUuid(target.tabId)
+                    val wv = tabEngine.getWebView(uuid)
+                    if (wv == null) {
+                        callback(null, "SCRIPTING_TAB_NOT_FOUND")
+                        return
+                    }
+                    val args = runCatching { org.json.JSONArray(argsJson) }.getOrElse {
+                        callback(null, "SCRIPTING_INVALID_ARGS")
+                        return
+                    }
+                    val nativeWorldSupported =
+                        com.swift.browser.extensionengine.OrionWebViewScriptingCapabilities.isFrameAndWorldInjectionSupported()
+                    if (nativeWorldSupported) {
+                        wv.post {
+                            com.swift.browser.extensionengine.nativecore.WebViewExtensionWorldBridge.execute(
+                                webView = wv,
+                                tabId = uuid,
+                                extensionId = extensionId,
+                                target = target,
+                                code = code,
+                                isFunction = isFunction,
+                                args = args,
+                                callback = callback
+                            )
+                        }
+                        return
+                    }
+
+                    // Tier 2/3 top-frame fallback when Android WebView lacks JS_INJECTION_IN_FRAME_AND_WORLD.
+                    val hasNonZeroFrames = target.frameIds.any { it != 0 }
+                    if (target.allFrames || hasNonZeroFrames || !target.documentIds.isNullOrEmpty()) {
+                        callback(null, "SCRIPTING_FRAME_TARGETING_UNSUPPORTED")
+                        return
+                    }
+
+                    val engineImpl = api.extensionManager.engine as? com.swift.browser.extensionengine.ExtensionEngineImpl
+                    val bootScript = if (target.world == com.swift.browser.extensionengine.ContentScriptWorld.ISOLATED) {
+                        engineImpl?.compileBootstrapScript(extensionId).orEmpty()
+                    } else ""
+                    val extIdQuoted = org.json.JSONObject.quote(extensionId)
+                    val wrappedJs = if (isFunction) {
+                        if (target.world == com.swift.browser.extensionengine.ContentScriptWorld.ISOLATED) {
+                            """
+                            (function() {
+                                try {
+                                    $bootScript
+                                    var __extCtx = (window._swiftExtensionContexts && window._swiftExtensionContexts[$extIdQuoted])
+                                        || (typeof window._swiftGetExtensionContext === 'function' ? window._swiftGetExtensionContext($extIdQuoted) : undefined);
+                                    var __fn = (function(chrome, browser) { return ($code); })(__extCtx, __extCtx);
+                                    var __args = $args;
+                                    var __res = typeof __fn === 'function' ? __fn.apply(null, __args) : __fn;
+                                    return JSON.stringify({ frameId: 0, documentId: "", result: __res === undefined ? null : __res });
+                                } catch (e) {
+                                    return JSON.stringify({ frameId: 0, documentId: "", result: null, error: String(e && e.message ? e.message : e) });
+                                }
+                            })();
+                            """.trimIndent()
+                        } else {
+                            """
+                            (function() {
+                                try {
+                                    var __fn = ($code);
+                                    var __args = $args;
+                                    var __res = typeof __fn === 'function' ? __fn.apply(null, __args) : __fn;
+                                    return JSON.stringify({ frameId: 0, documentId: "", result: __res === undefined ? null : __res });
+                                } catch (e) {
+                                    return JSON.stringify({ frameId: 0, documentId: "", result: null, error: String(e && e.message ? e.message : e) });
+                                }
+                            })();
+                            """.trimIndent()
+                        }
+                    } else {
+                        if (target.world == com.swift.browser.extensionengine.ContentScriptWorld.ISOLATED) {
+                            """
+                            (function() {
+                                try {
+                                    $bootScript
+                                    var __extCtx = (window._swiftExtensionContexts && window._swiftExtensionContexts[$extIdQuoted])
+                                        || (typeof window._swiftGetExtensionContext === 'function' ? window._swiftGetExtensionContext($extIdQuoted) : undefined);
+                                    var __res = (function(chrome, browser) {
+                                        $code
+                                    })(__extCtx, __extCtx);
+                                    return JSON.stringify({ frameId: 0, documentId: "", result: __res === undefined ? null : __res });
+                                } catch (e) {
+                                    return JSON.stringify({ frameId: 0, documentId: "", result: null, error: String(e && e.message ? e.message : e) });
+                                }
+                            })();
+                            """.trimIndent()
+                        } else {
+                            """
+                            (function() {
+                                try {
+                                    var __res = (function() {
+                                        $code
+                                    })();
+                                    return JSON.stringify({ frameId: 0, documentId: "", result: __res === undefined ? null : __res });
+                                } catch (e) {
+                                    return JSON.stringify({ frameId: 0, documentId: "", result: null, error: String(e && e.message ? e.message : e) });
+                                }
+                            })();
+                            """.trimIndent()
+                        }
+                    }
+
+                    wv.post {
+                        wv.evaluateJavascript(wrappedJs) { raw ->
+                            try {
+                                val decoded = if (raw != null && raw.startsWith("\"") && raw.endsWith("\"")) {
+                                    org.json.JSONTokener(raw).nextValue()?.toString()
+                                } else raw
+                                val obj = if (!decoded.isNullOrBlank() && decoded != "null") {
+                                    org.json.JSONObject(decoded)
+                                } else {
+                                    org.json.JSONObject().put("frameId", 0).put("documentId", "").put("result", org.json.JSONObject.NULL)
+                                }
+                                callback(org.json.JSONArray().put(obj), null)
+                            } catch (t: Throwable) {
+                                callback(
+                                    org.json.JSONArray().put(
+                                        org.json.JSONObject()
+                                            .put("frameId", 0)
+                                            .put("documentId", "")
+                                            .put("result", org.json.JSONObject.NULL)
+                                            .put("error", t.message ?: "Script evaluation error")
+                                    ),
+                                    null
+                                )
+                            }
+                        }
+                    }
+                }
+                override fun checkExtensionPermission(extensionId: String, permission: String, callback: (Boolean) -> Unit) {
+                    val engine = api.extensionManager.engine as? com.swift.browser.extensionengine.ExtensionEngineImpl
+                    val extension = engine?.registry?.getExtension(extensionId)
+                    val granted = extension != null && try {
+                        engine!!.permissionManager.hasApiPermission(extensionId, extension.permissions, permission)
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    callback(granted)
+                }
+            }
             api
         }
     }

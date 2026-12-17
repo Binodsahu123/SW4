@@ -295,11 +295,8 @@ object ExtensionPageLoader {
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(true)
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            userAgentString = KiwiDesktopPolicy.DESKTOP_USER_AGENT
-            useWideViewPort = true
+            useWideViewPort = false
             loadWithOverviewMode = false
-            layoutAlgorithm = android.webkit.WebSettings.LayoutAlgorithm.NORMAL
-            textZoom = 100
             builtInZoomControls = false
             displayZoomControls = false
             setSupportZoom(false)

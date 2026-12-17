@@ -497,7 +497,7 @@ fun WebContextMenuBottomSheet(
                         // EXTENSION CONTEXT MENU ITEMS
                         // =========================================
                         val extItems = remember(state) {
-                            com.swift.browser.kiwiextension.KiwiExtensionContextMenus.getMatchingItems(
+                            com.swift.browser.extensionengine.ExtensionContextMenusAdapter.getMatchingItems(
                                 isImage = state.isImage,
                                 isImageLink = state.isImageLink,
                                 hasLink = state.isLink || !state.linkUrl.isNullOrBlank(),
@@ -529,13 +529,13 @@ fun WebContextMenuBottomSheet(
                                 val itemIcon = if (item.type == "checkbox" || item.type == "radio") {
                                     if (item.checked) Icons.Default.Check else Icons.Default.RadioButtonUnchecked
                                 } else {
-                                    androidx.compose.material.icons.Icons.Default.Extension
+                                    com.swift.browser.extensionengine.ui.ExtensionIconMapper.getIconForExtension(item.extensionId, item.title)
                                 }
                                 ContextMenuItem(
                                     icon = itemIcon,
                                     text = item.title.ifBlank { "Extension MenuItem (${item.id})" },
                                     onClick = { android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                        val api = com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
+                                        val api = com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context)
                                         api.triggerContextMenuClick(
                                             extensionId = item.extensionId,
                                             menuItemId = item.id,

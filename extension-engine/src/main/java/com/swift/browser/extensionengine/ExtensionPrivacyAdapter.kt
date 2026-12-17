@@ -142,9 +142,6 @@ class ExtensionPrivacyAdapter(
                     }
                     failure?.let { throw IllegalStateException("Unable to apply third-party-cookie policy", it) }
                 } else apply()
-                thirdPartyCookiesListeners.forEach { listener ->
-                    try { listener(allowThirdParty) } catch (_: Throwable) {}
-                }
             }
             "network.webRTCIPHandlingPolicy" -> {
                 val normalized = normalizeWebRtcIpHandlingPolicy(value)

@@ -1,5 +1,0 @@
-export function getTemplate() {
-  const t = document.createElement("template");
-  t.innerHTML = "<style include=\"cr-icons cr-hidden-style\">\n  #main {\n    position: relative;\n    width: 200px;\n  }\n\n  #clear {\n    --cr-icon-button-size: 28px;\n    position: absolute;\n    right: 2px;\n  }\n\n  #input {\n    --cr-input-readonly-opacity: 1;\n  }\n\n  :host-context([dir='rtl']) #clear {\n    left: -2px;\n    right: inherit;\n  }\n\n</style>\n<div id=\"main\">\n    <cr-input id=\"input\" readonly=\"[[readonly_]]\"\n      placeholder=\"[[computePlaceholder_(readonly_)]]\"\n      invalid=\"[[getIsInvalid_(error_)]]\"\n      error-message=\"[[getErrorString_(error_,\n          '$i18nPolymer{shortcutIncludeStartModifier}',\n          '$i18nPolymer{shortcutTooManyModifiers}',\n          '$i18nPolymer{shortcutNeedCharacter}')]]\"\n      value=\"[[computeText_(shortcut)]]\">\n    <cr-icon-button id=\"edit\" aria-label=\"$i18nPolymer{editShortcut}\"\n        slot=\"suffix\" class=\"icon-edit no-overlap\"\n        on-click=\"onEditClick_\"></cr-icon-button>\n  </cr-input>\n</div>\n";
-  return t.content.cloneNode(true);
-}

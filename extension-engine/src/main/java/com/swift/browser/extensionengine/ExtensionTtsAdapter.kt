@@ -3,14 +3,12 @@ package com.swift.browser.extensionengine
 import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Chrome tts.* adapter backed by Android's real TextToSpeech service.
@@ -20,14 +18,12 @@ import java.util.concurrent.ConcurrentHashMap
 class ExtensionTtsAdapter(
     private val permissionManager: PermissionManager,
     private val registry: ExtensionRegistry,
-    private val applicationContext: Context? = null,
-    private val eventManager: EventManager? = null
+    private val applicationContext: Context? = null
 ) : TextToSpeech.OnInitListener {
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var isInitialized = false
     @Volatile private var initResult: CompletableDeferred<Boolean>? = null
     private val initLock = Any()
-    private val utteranceOwners = ConcurrentHashMap<String, String>()
 
     private fun validate(sender: ExtensionSender): ParsedExtension =
         ExtensionSenderAccessValidator.validate(
@@ -45,30 +41,7 @@ class ExtensionTtsAdapter(
             if (tts == null) {
                 val ready = CompletableDeferred<Boolean>()
                 initResult = ready
-                tts = TextToSpeech(appContext, this).apply {
-                    setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) {
-                            dispatchTtsEvent(utteranceId, "start")
-                        }
-
-                        override fun onDone(utteranceId: String?) {
-                            dispatchTtsEvent(utteranceId, "end", removeOwner = true)
-                        }
-
-                        @Deprecated("Deprecated in Java")
-                        override fun onError(utteranceId: String?) {
-                            dispatchTtsEvent(utteranceId, "error", errorMessage = "TTS playback error", removeOwner = true)
-                        }
-
-                        override fun onError(utteranceId: String?, errorCode: Int) {
-                            dispatchTtsEvent(utteranceId, "error", errorMessage = "TTS playback error ($errorCode)", removeOwner = true)
-                        }
-
-                        override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                            dispatchTtsEvent(utteranceId, if (interrupted) "interrupted" else "cancelled", removeOwner = true)
-                        }
-                    })
-                }
+                tts = TextToSpeech(appContext, this)
                 ready
             } else {
                 initResult ?: CompletableDeferred<Boolean>().also { it.complete(isInitialized) }
@@ -125,33 +98,13 @@ class ExtensionTtsAdapter(
         engine.setPitch(pitch.toFloat())
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.toFloat()) }
         val queueMode = if (options.optBoolean("enqueue", false)) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH
-        val utteranceId = "swift_ext_tts_${UUID.randomUUID()}"
-        utteranceOwners[utteranceId] = sender.extensionId
-        val result = engine.speak(utterance, queueMode, params, utteranceId)
+        val result = engine.speak(utterance, queueMode, params, "swift_ext_tts_${UUID.randomUUID()}")
         if (result != TextToSpeech.SUCCESS) {
-            utteranceOwners.remove(utteranceId)
             throw IllegalStateException("TTS_SPEAK_REQUEST_REJECTED: Android TextToSpeech returned $result")
         }
         // chrome.tts.speak resolves when the utterance is accepted by the TTS engine,
         // not when playback has finished.
         return JSONObject()
-    }
-
-    private fun dispatchTtsEvent(
-        utteranceId: String?,
-        type: String,
-        errorMessage: String? = null,
-        removeOwner: Boolean = false
-    ) {
-        val id = utteranceId ?: return
-        val extId = if (removeOwner) utteranceOwners.remove(id) else utteranceOwners[id]
-        if (extId.isNullOrBlank()) return
-        val payload = JSONObject().apply {
-            put("type", type)
-            put("charIndex", 0)
-            if (!errorMessage.isNullOrBlank()) put("errorMessage", errorMessage)
-        }
-        eventManager?.triggerEventForExtension(extId, "tts.onEvent", payload)
     }
 
     fun stop(sender: ExtensionSender): JSONObject {

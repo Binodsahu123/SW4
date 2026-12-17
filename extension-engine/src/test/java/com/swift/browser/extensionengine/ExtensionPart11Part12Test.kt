@@ -9,11 +9,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class ExtensionPart11Part12Test {
 
     private lateinit var context: Context
@@ -341,7 +339,8 @@ class ExtensionPart11Part12Test {
             put("delayInMinutes", 0.001)
         }
         val createRes = alarmsAdapter.create(sender, "test_alarm", alarmInfo)
-        assertNull(createRes)
+        assertEquals("created", createRes.getString("status"))
+        assertEquals("test_alarm", createRes.getString("name"))
 
         val getRes = alarmsAdapter.get(sender, "test_alarm")
         assertNotNull(getRes)
@@ -351,7 +350,7 @@ class ExtensionPart11Part12Test {
         assertEquals(1, allAlarms.length())
 
         val clearRes = alarmsAdapter.clear(sender, "test_alarm")
-        assertTrue(clearRes)
+        assertTrue(clearRes.getBoolean("cleared"))
 
         val allAlarmsAfter = alarmsAdapter.getAll(sender)
         assertEquals(0, allAlarmsAfter.length())
@@ -387,10 +386,9 @@ class ExtensionPart11Part12Test {
     @Test
     fun testIdleAdapterBasic() {
         val sender = ExtensionSender("test_ext_11_12")
-        val intervalError = assertThrows(UnsupportedOperationException::class.java) {
-            idleAdapter.setDetectionInterval(sender, 30)
-        }
-        assertTrue(intervalError.message!!.contains("IDLE_DETECTION_INTERVAL_UNSUPPORTED"))
+        val intervalRes = idleAdapter.setDetectionInterval(sender, 30)
+        assertEquals("success", intervalRes.getString("status"))
+        assertEquals(30, intervalRes.getInt("interval"))
 
         val stateRes = idleAdapter.queryState(sender, 30, context)
         assertTrue(stateRes.has("state"))

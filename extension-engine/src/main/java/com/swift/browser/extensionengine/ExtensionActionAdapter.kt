@@ -204,7 +204,7 @@ class ExtensionActionAdapter(
         notifyStateChanged()
     }
 
-    fun setPopup(sender: ExtensionSender, details: JSONObject, context: Context? = this.context): JSONObject {
+    fun setPopup(sender: ExtensionSender, details: JSONObject, context: Context? = null): JSONObject {
         val ext = validate(sender)
         val popup = details.optString("popup", "")
         if (popup.isNotBlank() && context != null) {
@@ -280,7 +280,7 @@ class ExtensionActionAdapter(
         return JSONObject().put("title", title)
     }
 
-    fun setIcon(sender: ExtensionSender, details: JSONObject, context: Context? = this.context): JSONObject {
+    fun setIcon(sender: ExtensionSender, details: JSONObject, context: Context? = null): JSONObject {
         val ext = validate(sender)
         if (details.has("imageData") || details.has("imageDataMap")) {
             throw IllegalArgumentException("ACTION_ICON_DATA_UNSUPPORTED")
@@ -335,12 +335,11 @@ class ExtensionActionAdapter(
             }
             put("active", true)
         }
-        val payload = JSONObject().put("tab", tabObj)
         val actionType = ext.actionSpec.actionType
         when (actionType) {
-            "browser_action" -> eventManager.triggerEvent("browserAction.onClicked", payload)
-            "page_action" -> eventManager.triggerEvent("pageAction.onClicked", payload)
-            else -> eventManager.triggerEvent("action.onClicked", payload)
+            "browser_action" -> eventManager.triggerEvent("browserAction.onClicked", tabObj)
+            "page_action" -> eventManager.triggerEvent("pageAction.onClicked", tabObj)
+            else -> eventManager.triggerEvent("action.onClicked", tabObj)
         }
     }
 

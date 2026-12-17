@@ -13,13 +13,10 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class ChromeApiEngineIntegrationTest {
 
     private lateinit var context: Context
@@ -80,7 +77,6 @@ class ChromeApiEngineIntegrationTest {
         val storageManager = StorageManager(database, context, registry)
         storageBackend = ExtensionStorageBackend(storageManager)
 
-        HistoryEngineProvider.initialize(TestHistoryDao())
         val coreServices = BrowserCoreServices.get(context)
         coreServices.initializeCoreEngines()
         tabEngine = coreServices.tabs
@@ -179,8 +175,6 @@ class ChromeApiEngineIntegrationTest {
         assertTrue(createRes.has("id"))
         assertEquals("https://example.com", createRes.optString("url"))
         val tabIntId = createRes.getInt("id")
-        val createdUuid = tabEngine.getNormalTabs().first { TabIdMapper.getIntId(it.id) == tabIntId }.id
-        tabEngine.putWebView(createdUuid, android.webkit.WebView(context))
 
         // 2. Query tabs
         val queryArgs = JSONArray().put(JSONObject().apply {
@@ -284,9 +278,8 @@ class ChromeApiEngineIntegrationTest {
         assertTrue(ExtensionCapabilityMatrix.isSupported("webNavigation"))
         assertTrue(ExtensionCapabilityMatrix.isSupported("cookies"))
         assertTrue(ExtensionCapabilityMatrix.isSupported("debugger"))
-        assertTrue(ExtensionCapabilityMatrix.isSupported("devtools"))
-        assertFalse(ExtensionCapabilityMatrix.isSupported("desktopCapture"))
-        assertEquals(CapabilityStatus.PARTIAL, ExtensionCapabilityMatrix.getStatus("webNavigation"))
-        assertEquals(CapabilityStatus.PARTIAL, ExtensionCapabilityMatrix.getStatus("debugger"))
+        assertFalse(ExtensionCapabilityMatrix.isSupported("devtools"))
+        assertEquals(CapabilityStatus.FULL, ExtensionCapabilityMatrix.getStatus("webNavigation"))
+        assertEquals(CapabilityStatus.FULL, ExtensionCapabilityMatrix.getStatus("debugger"))
     }
 }

@@ -9,13 +9,10 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import com.swift.browser.historyengine.api.HistoryEngineProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class ExtensionPart7Part8Test {
 
     private lateinit var context: Context
@@ -27,7 +24,6 @@ class ExtensionPart7Part8Test {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        HistoryEngineProvider.initialize(TestHistoryDao())
         registry = ExtensionRegistryImpl()
         messageBus = MessageBus()
         permissionManager = PermissionManager(context, ExtensionPermissionAdapter(context))
@@ -137,9 +133,9 @@ class ExtensionPart7Part8Test {
             val resultsPrivate = adapter.search(senderPrivate, JSONObject().apply { put("text", "") })
             assertEquals(0, resultsPrivate.length())
 
-            // Private addUrl should succeed silently (empty JSONObject) and NOT save to history
+            // Private addUrl should return success but NOT save to history
             val addRes = adapter.addUrl(senderPrivate, JSONObject().apply { put("url", "https://private.example.com"); put("title", "Private Page") })
-            assertNotNull(addRes)
+            assertEquals("success", addRes.optString("status"))
 
             val verifyPrivateSearch = adapter.search(senderPrivate, JSONObject().apply { put("text", "private") })
             assertEquals(0, verifyPrivateSearch.length())

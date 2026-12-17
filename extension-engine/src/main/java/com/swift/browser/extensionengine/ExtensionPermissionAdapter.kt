@@ -589,7 +589,7 @@ class ExtensionPermissionAdapter(
         isPrivate: Boolean = false,
         tabId: String? = null
     ): Boolean {
-        if (url == null || url.isBlank() || KiwiDesktopPolicy.isProtectedFromExtensionAccess(url)) {
+        if (url == null || url.isBlank() || url.startsWith("about:") || url.startsWith("swift:")) {
             return false
         }
         val cleanExtId = extensionId.lowercase().trim()

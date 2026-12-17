@@ -176,8 +176,8 @@ fun BrowserScreen(
     // The inspected page and tab remain owned by Swift's existing Tab Engine.
     val developerToolsEngine = remember(context) { DeveloperToolsEngine.get(context) }
 
-    // Extension Engine Integration (migrated to :kiwi-extension-engine)
-    val extensionApi = remember(context) { com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context) }
+    // Extension Engine Integration
+    val extensionApi = remember(context) { com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context) }
     val extensionUiState by extensionApi.uiState.collectAsState()
     val extensionActionStateVersion by extensionApi.actionStateVersion.collectAsState()
 
@@ -1037,7 +1037,7 @@ fun BrowserScreen(
                                         .fillMaxSize()
                                         .statusBarsPadding()
                                 ) {
-                                    com.swift.browser.kiwiextension.ui.KiwiGenericExtensionPageView(
+                                    com.swift.browser.extensionengine.ui.GenericExtensionPageView(
                                         extensionId = newTabOverride.extensionId,
                                         pageUrl = newTabOverride.fullUrl,
                                         api = extensionApi,
@@ -1339,14 +1339,14 @@ fun BrowserScreen(
                                     },
                                     extensionPanelContent = { extPanel ->
                                         val devToolsHost = remember(extPanel.extensionId, extPanel.pageUrl, activeTab.id, activeTab.isIncognito) {
-                                            com.swift.browser.kiwiextension.ui.KiwiDevToolsHost(
+                                            com.swift.browser.extensionengine.ui.ExtensionUiHost.DevToolsHost(
                                                 extensionId = extPanel.extensionId,
                                                 devtoolsUrl = extPanel.pageUrl,
                                                 isPrivate = activeTab.isIncognito,
                                                 tabId = activeTab.id
                                             )
                                         }
-                                        com.swift.browser.kiwiextension.ui.KiwiGenericExtensionPageView(
+                                        com.swift.browser.extensionengine.ui.GenericExtensionPageView(
                                             extensionId = extPanel.extensionId,
                                             pageUrl = extPanel.pageUrl,
                                             api = extensionApi,
@@ -1749,7 +1749,7 @@ fun BrowserScreen(
                                                          )
                                                      } else {
                                                          Icon(
-                                                             imageVector = androidx.compose.material.icons.Icons.Default.Extension,
+                                                             imageVector = com.swift.browser.extensionengine.ui.ExtensionIconMapper.getIconForExtension(enabledExt.id, enabledExt.name),
                                                              contentDescription = actionTitle,
                                                              tint = if (actionState.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                                                              modifier = Modifier.size(20.dp)
@@ -2099,7 +2099,7 @@ fun BrowserScreen(
                                                         }
                                                     },
                                                     leadingIcon = {
-                                                        com.swift.browser.kiwiextension.ui.KiwiExtensionBrandIcon(
+                                                        com.swift.browser.extensionengine.ui.ExtensionBrandIcon(
                                                             extension = enabledExt,
                                                             api = extensionApi,
                                                             tabId = activeTabId,
@@ -2144,10 +2144,7 @@ fun BrowserScreen(
                                                 },
                                                 onClick = { android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     launchMenuAction {
-                                                        val targetWv = activeWebView?.takeIf { !it.isDestroyed }
-                                                            ?: (viewModel.tabEngine.getWebView(activeTab.id) as? BrowserWebView)?.takeIf { !it.isDestroyed }
-                                                        val targetUrl = targetWv?.url?.takeIf { it.isNotBlank() } ?: currentWebUrl
-                                                        DesktopEngineProvider.api.toggleForSite(activeTab.id, targetUrl, context, targetWv)
+                                                        DesktopEngineProvider.api.toggleForSite(activeTab.id, currentWebUrl, context, activeWebView)
                                                     }
                                                 } }
                                             )
@@ -2288,7 +2285,7 @@ fun BrowserScreen(
 
                             if (!isDevToolsOpen) {
                                 // Floating Extension Action Button (positioned neatly right above the download FAB)
-                                com.swift.browser.kiwiextension.ui.KiwiExtensionChromeStoreFloatingButton(
+                                com.swift.browser.extensionengine.ui.ExtensionChromeStoreFloatingButton(
                                     currentUrl = currentWebUrl,
                                     api = extensionApi,
                                     modifier = Modifier
@@ -2387,7 +2384,7 @@ fun BrowserScreen(
                 }
 
                         if (isExpandedSidePanelLayout && hasActiveSidePanel) {
-                            com.swift.browser.kiwiextension.ui.KiwiExtensionSidePanelSurface(
+                            com.swift.browser.extensionengine.ui.ExtensionSidePanelSurface(
                                 extension = extensionUiState.activeSidePanelExtension!!,
                                 panelUrl = extensionUiState.activeSidePanelUrl.orEmpty(),
                                 api = extensionApi,
@@ -2415,7 +2412,7 @@ fun BrowserScreen(
                                     onClick = { extensionApi.closeSidePanel() }
                                 )
                         )
-                        com.swift.browser.kiwiextension.ui.KiwiExtensionSidePanelSurface(
+                        com.swift.browser.extensionengine.ui.ExtensionSidePanelSurface(
                             extension = extensionUiState.activeSidePanelExtension!!,
                             panelUrl = extensionUiState.activeSidePanelUrl.orEmpty(),
                             api = extensionApi,
@@ -2562,7 +2559,7 @@ fun BrowserScreen(
         )
 
         // Extension Engine UI Overlay Host
-        com.swift.browser.kiwiextension.ui.KiwiExtensionEngineUi(api = extensionApi)
+        com.swift.browser.extensionengine.ui.ExtensionEngineUi(api = extensionApi)
 
         // Extensions Dialog
         ExtensionsManagementDialog(

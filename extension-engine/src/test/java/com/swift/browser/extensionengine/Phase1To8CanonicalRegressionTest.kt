@@ -7,12 +7,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class Phase1To8CanonicalRegressionTest {
     private val events = mutableListOf<String>()
     private val machine = WebNavigationStateMachine { name, _, _, _ -> events += name }

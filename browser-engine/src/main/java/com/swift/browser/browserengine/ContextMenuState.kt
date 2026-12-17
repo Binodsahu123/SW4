@@ -24,12 +24,7 @@ data class ContextMenuState(
 ) {
     fun resolvedLinkUrl(): String? {
         return linkUrl?.takeIf { it.isNotBlank() }
-            ?: url.takeIf {
-                it.isNotBlank() &&
-                    (isLink || isImageLink) &&
-                    it != srcUrl &&
-                    (pageUrl.isBlank() || it != pageUrl)
-            }
+            ?: url.takeIf { it.isNotBlank() && (isLink || pageUrl.isBlank() || it != pageUrl) }
     }
 }
 

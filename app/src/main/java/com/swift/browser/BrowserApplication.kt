@@ -266,8 +266,7 @@ class BrowserApplication : Application() {
 
             try {
                 com.swift.browser.browserengine.LifecycleCoordinator.onAppStart()
-                // com.swift.browser.extensionengine.BrowserCoreServices.get(this@BrowserApplication, applicationScope).initializeCoreEngines()
-                com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(this@BrowserApplication).initialize()
+                com.swift.browser.extensionengine.BrowserCoreServices.get(this@BrowserApplication, applicationScope).initializeCoreEngines()
                 com.swift.browser.adblockrustengine.BraveAdBlockEngine.getInstance(this@BrowserApplication).initializeAsync()
                 com.swift.browser.bookmarkengine.api.BookmarkEngineProvider.getEngine(this@BrowserApplication, applicationScope)
                 com.swift.browser.vpnengine.api.VpnEngineProvider.api.init(this@BrowserApplication)

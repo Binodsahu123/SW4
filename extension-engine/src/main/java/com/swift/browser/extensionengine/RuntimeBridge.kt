@@ -111,12 +111,7 @@ class RuntimeBridge(
     val serviceWorkerWakeController: ServiceWorkerWakeController? = null,
     val onReloadRequested: ((String) -> Unit)? = null,
     val proxyAdapter: ExtensionProxyAdapter? = null,
-    val fontSettingsAdapter: ExtensionFontSettingsAdapter? = null,
-    val i18nAdapter: ExtensionI18nAdapter? = null,
-    val identityAdapter: ExtensionIdentityAdapter? = null,
-    val desktopCaptureAdapter: ExtensionDesktopCaptureAdapter? = null,
-    val devToolsAdapter: ExtensionDevToolsAdapter? = null,
-    val platformApisAdapter: ExtensionPlatformApisAdapter? = null
+    val fontSettingsAdapter: ExtensionFontSettingsAdapter? = null
 ) : MessageListener, PortConnectionListener {
 
     companion object {
@@ -345,12 +340,7 @@ class RuntimeBridge(
         serviceWorkerRegistry = serviceWorkerRegistry,
         onReloadRequested = onReloadRequested,
         proxyAdapter = proxyAdapter,
-        fontSettingsAdapter = fontSettingsAdapter,
-        i18nAdapter = i18nAdapter,
-        identityAdapter = identityAdapter,
-        desktopCaptureAdapter = desktopCaptureAdapter,
-        devToolsAdapter = devToolsAdapter,
-        platformApisAdapter = platformApisAdapter
+        fontSettingsAdapter = fontSettingsAdapter
     )
 
     var onWorkerCrash: ((String, String) -> Unit)? = null
@@ -1008,7 +998,6 @@ class RuntimeBridge(
         val targetContextType = message.optString("__targetContextType__", null)
         val realPayload = message.optJSONObject("__payload__") ?: message
 
-        val isEventDispatch = message.optString("type") == "EVENT_DISPATCH"
         val ownExtId = ownExtensionId
         if (ownExtId != null) {
             if (targetExtensionId != null && !ownExtId.equals(targetExtensionId, ignoreCase = true)) return
@@ -1019,10 +1008,8 @@ class RuntimeBridge(
                 val ownContextId = ownSender.documentId ?: "${ownContextType.lowercase()}_$ownExtId"
                 if (ownContextId != explicitTargetContextId) return
             }
-            // Chrome runtime.sendMessage never echoes back to the same extension context that sent it,
-            // whereas EVENT_DISPATCH broadcasts are event fan-out deliveries targeted at listening pages.
-            if (!isEventDispatch &&
-                targetContextType == null &&
+            // Chrome runtime.sendMessage never echoes back to the same extension context that sent it.
+            if (targetContextType == null &&
                 sender.extensionId.equals(ownExtId, ignoreCase = true) &&
                 sender.contextType == ownSender.contextType &&
                 (sender.url == null || ownSender.url == null || sender.url == ownSender.url)

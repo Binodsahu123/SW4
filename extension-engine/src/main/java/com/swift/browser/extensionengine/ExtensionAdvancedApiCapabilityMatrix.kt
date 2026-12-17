@@ -74,10 +74,6 @@ object ExtensionAdvancedApiCapabilityMatrix {
         if (normalized.isEmpty()) return false
         val directNamespace = ExtensionCapabilityMatrix.getCapability(normalized)
         if (directNamespace != null) return directNamespace.status != CapabilityStatus.UNSUPPORTED
-        val declaredEntry = matrix.firstOrNull { it.apiName.equals(normalized, ignoreCase = true) }
-        if (declaredEntry != null) {
-            return effectiveLevel(declaredEntry.apiName, declaredEntry.supportLevel) != ApiSupportLevel.UNSUPPORTED
-        }
         // Never infer support for arbitrary methods from a PARTIAL namespace. Exact method
         // route registration is required to prevent chrome.cookies.nonexistent() being
         // advertised just because chrome.cookies has some implemented methods.

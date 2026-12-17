@@ -1,5 +1,6 @@
 package com.swift.browser.browserengine.ui
 import com.swift.browser.permissionengine.AndroidRuntimePermissionManager
+import com.swift.browser.extensionengine.PermissionManager
 import com.swift.browser.browserengine.MediaType
 import com.swift.browser.browserengine.LocalMediaItem
 

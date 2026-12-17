@@ -92,13 +92,6 @@ class EventManager(
             return
         }
 
-        val message = JSONObject().apply {
-            put("type", "EVENT_DISPATCH")
-            put("eventName", eventName)
-            put("data", params)
-            put("__targetExtensionId__", cleanId)
-        }
-
         val swDispatcher = serviceWorkerEventDispatcher
         if (swDispatcher != null) {
             // MV3 lazy contexts are listener-driven. Lifecycle events that must bootstrap a
@@ -106,12 +99,15 @@ class EventManager(
             // events must not wake every MV3 worker that merely exists in the registry.
             if (!wakeWithoutListener && !hasListener(eventName, cleanId)) return
             swDispatcher.dispatchRuntimeEvent(cleanId, eventName, params)
-            if (hasListener(eventName, cleanId)) {
-                messageBus.broadcastMessage(cleanId, null, message)
-            }
             return
         }
 
+        val message = JSONObject().apply {
+            put("type", "EVENT_DISPATCH")
+            put("eventName", eventName)
+            put("data", params)
+            put("__targetExtensionId__", cleanId)
+        }
         messageBus.broadcastMessage(cleanId, null, message)
     }
 

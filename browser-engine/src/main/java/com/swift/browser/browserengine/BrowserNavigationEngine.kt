@@ -128,7 +128,7 @@ class BrowserNavigationEngine(private val stateEngine: BrowserStateEngine) {
             ) {
                 webView.post {
                     val context = webView.context.applicationContext
-                    com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).openManagerUi()
+                    com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).openManagerUi()
                 }
                 return
             }
@@ -154,7 +154,7 @@ class BrowserNavigationEngine(private val stateEngine: BrowserStateEngine) {
 
             if (overrideType != null) {
                 val context = webView.context.applicationContext
-                val api = com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
+                val api = com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context)
                 val overrideUrl = api.resolveActiveUrlOverride(overrideType, isPrivate = isPrivateTab)?.fullUrl
                 if (!overrideUrl.isNullOrBlank()) {
                     finalUrl = overrideUrl
@@ -164,15 +164,18 @@ class BrowserNavigationEngine(private val stateEngine: BrowserStateEngine) {
             if (finalUrl.startsWith("chrome-extension://", ignoreCase = true) || finalUrl.startsWith("swift-extension://", ignoreCase = true)) {
                 webView.post {
                     try {
-                        val parsed = com.swift.browser.kiwiextension.KiwiExtensionUrl.parseExtensionUrl(finalUrl)
+                        val parsed = com.swift.browser.extensionengine.origin.ExtensionUrl.parseExtensionUrl(finalUrl)
                         if (parsed != null) {
                             val context = webView.context.applicationContext
-                            val api = com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
-                            com.swift.browser.kiwiextension.KiwiExtensionPageLoader.loadExtensionPage(
+                            val api = com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context)
+                            com.swift.browser.extensionengine.ExtensionPageLoader.loadExtensionPage(
                                 webView = webView,
                                 extensionId = parsed.extensionId,
                                 pageUrl = finalUrl,
-                                engine = api
+                                api = api,
+                                tabId = request.tabId.takeIf { it.isNotBlank() },
+                                isPrivate = isPrivateTab,
+                                preserveHostClients = webView is BrowserWebView
                             )
                         } else {
                             webView.loadUrl(finalUrl)
