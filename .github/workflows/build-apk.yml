@@ -49,6 +49,11 @@ jobs:
       - name: Build Native OpenVPN Core (libovpnexec.so)
         if: steps.cache-ovpn.outputs.cache-hit != 'true'
         run: |
+          if [ -f "vpn-engine/src/main/jniLibs/arm64-v8a/libovpnexec.so" ]; then
+            echo "Prebuilt libovpnexec.so already present; skipping ics-openvpn rebuild."
+            ls -la vpn-engine/src/main/jniLibs/arm64-v8a
+            exit 0
+          fi
           git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/schwabe/ics-openvpn.git "$RUNNER_TEMP/ics-openvpn"
           cd "$RUNNER_TEMP/ics-openvpn"
           chmod +x gradlew
