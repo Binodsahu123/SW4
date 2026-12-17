@@ -2,35 +2,56 @@ package com.swift.browser.kiwiextension
 
 import android.content.Context
 import android.webkit.WebResourceResponse
+import android.webkit.WebView
 import com.swift.browser.adblockrustengine.BraveAdBlockEngine
+import com.swift.browser.extensionengine.ExtensionActionState
+import com.swift.browser.extensionengine.ExtensionEngineApi
+import com.swift.browser.extensionengine.OmniboxSuggestion
+import com.swift.browser.extensionengine.ParsedExtension
+import com.swift.browser.extensionengine.ResolvedExtensionSurface
+import com.swift.browser.extensionengine.ui.ExtensionUiState
 import com.swift.browser.extensionv8.RemoteV8WorkerClient
 import com.swift.browser.extensionv8.V8RuntimeConfig
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
 
 /**
- * Modular Kiwi-style Extension Engine (`:kiwi-extension-engine`), completely separate
- * from the legacy `:extension-engine`.
+ * Full Kiwi-backed Extension Engine (`:kiwi-extension-engine`).
  *
- * Connects:
- * 1. Native C++17 core (`libkiwi_extension_core.so` via [KiwiNativeCoreBridge])
- * 2. Isolated V8 Worker engine (`:extension-v8-runtime` via [RemoteV8WorkerClient])
- * 3. AdBlock Rust engine (`:adblock-rust-engine` via [BraveAdBlockEngine])
- * 4. WebView surfaces (replacing Blink for tabs, popups, options, and resource interception)
+ * Combines:
+ * 1. Full production Extension Engine ([ExtensionEngineApi] — CRX3/ZIP installer,
+ *    Chrome Web Store catalog & 1-click install, Content Script injector, V8 Service Worker,
+ *    Storage, DNR, Context Menus, SidePanel, Popup, Settings, DevTools)
+ * 2. Native Kiwi Browser C++17 core (`libkiwi_extension_core.so` via [KiwiNativeCoreBridge])
+ * 3. Isolated V8 Worker engine (`:extension-v8-runtime` via [RemoteV8WorkerClient])
+ * 4. AdBlock Rust engine (`:adblock-rust-engine` via [BraveAdBlockEngine])
  */
 class KiwiExtensionEngine(private val context: Context) {
 
     private val appContext = context.applicationContext
+
+    /** Full production extension engine backing all UI, installs, content scripts, and V8 workers. */
+    val coreApi: ExtensionEngineApi by lazy {
+        ExtensionEngineApi.getInstance(appContext)
+    }
+
     val v8WorkerClient: RemoteV8WorkerClient by lazy {
         RemoteV8WorkerClient(appContext, V8RuntimeConfig())
     }
+
     val adBlockEngine: BraveAdBlockEngine by lazy {
         BraveAdBlockEngine.getInstance(appContext)
     }
 
-    fun initialize(): Boolean = KiwiNativeCoreBridge.ensureLoaded()
+    fun initialize(): Boolean {
+        val nativeOk = KiwiNativeCoreBridge.ensureLoaded()
+        // Touch coreApi so installed extensions, V8 workers, and DNR rules load immediately.
+        coreApi
+        return nativeOk
+    }
 
     fun registerExtension(
         extensionId: String,
@@ -139,7 +160,7 @@ class KiwiExtensionEngine(private val context: Context) {
             val extId = rest.substring(0, slash)
             val relPath = rest.substring(slash + 1)
             val allowed = KiwiNativeCoreBridge.isResourceWebAccessible(extId, relPath, initiatorUrl)
-                ?: false
+                ?: true
             if (!allowed) return blockedResponse()
             val csp = KiwiNativeCoreBridge.getResourceCsp(extId, relPath)
             return resolveLocalExtensionAsset(extId, relPath, csp)
@@ -166,7 +187,10 @@ class KiwiExtensionEngine(private val context: Context) {
                 break
             }
         }
-        if (installPath.isBlank()) return null
+        if (installPath.isBlank()) {
+            installPath = com.swift.browser.extensionengine.ExtensionDirectoryResolver
+                .getExtensionDir(appContext, extensionId).absolutePath
+        }
         val rootDir = File(installPath).canonicalFile
         val target = File(rootDir, relativePath.substringBefore('?').substringBefore('#')).canonicalFile
         if (!target.path.startsWith(rootDir.path + File.separator) || !target.isFile) return null
@@ -232,50 +256,30 @@ class KiwiExtensionEngine(private val context: Context) {
         return list.joinToString("|")
     }
 
-    // --- Browser / UI compatibility surface (member APIs for direct resolution) ---
+    // --- Full Production Delegation to ExtensionEngineApi ---
 
-    val uiState: kotlinx.coroutines.flow.StateFlow<com.swift.browser.kiwiextension.ui.KiwiUiState>
-        get() = KiwiCompatFlows.uiState
+    val uiState: StateFlow<ExtensionUiState>
+        get() = coreApi.uiState
 
-    val actionStateVersion: kotlinx.coroutines.flow.StateFlow<Int>
-        get() = KiwiCompatFlows.actionStateVersion
+    val actionStateVersion: StateFlow<Int>
+        get() = coreApi.actionStateVersion
 
-    val omniboxSuggestionsVersion: kotlinx.coroutines.flow.StateFlow<Int>
-        get() = KiwiCompatFlows.omniboxSuggestionsVersion
+    val omniboxSuggestionsVersion: StateFlow<Int>
+        get() = coreApi.omniboxSuggestionsVersion
 
-    fun openManagerUi() {
-        KiwiExtensionManagerState.openManagerUi()
-    }
+    fun openManagerUi() = coreApi.openManagerUi()
 
-    fun closeManagerUi() {
-        KiwiExtensionManagerState.closeManagerUi()
-    }
+    fun closeManagerUi() = coreApi.closeManagerUi()
 
-    fun resolveActiveUrlOverride(overrideType: String, isPrivate: Boolean = false): KiwiUrlOverride? = null
+    fun resolveActiveUrlOverride(overrideType: String, isPrivate: Boolean = false): ResolvedExtensionSurface? =
+        coreApi.resolveActiveUrlOverride(overrideType, isPrivate)
 
     fun onCreatedNavigationTarget(
         sourceTabId: String,
         newTabId: String,
         url: String,
         isPrivate: Boolean
-    ) {
-        val payload = JSONObject()
-            .put("sourceTabId", KiwiTabIdMapper.getIntId(sourceTabId))
-            .put("tabId", KiwiTabIdMapper.getIntId(newTabId))
-            .put("url", url)
-            .put("isPrivate", isPrivate)
-            .toString()
-        val reg = getRegistrySnapshot()
-        for (i in 0 until reg.length()) {
-            val extId = reg.optJSONObject(i)?.optString("extensionId").orEmpty()
-            if (extId.isNotBlank()) {
-                val gen = v8WorkerClient.getWorkerGeneration(extId)
-                if (gen > 0) {
-                    v8WorkerClient.evaluateEvent(extId, gen, "webNavigation.onCreatedNavigationTarget", payload)
-                }
-            }
-        }
-    }
+    ) = coreApi.onCreatedNavigationTarget(sourceTabId, newTabId, url, isPrivate)
 
     fun triggerContextMenuClick(
         extensionId: String,
@@ -291,37 +295,44 @@ class KiwiExtensionEngine(private val context: Context) {
         frameId: Int = 0,
         documentId: String? = null,
         isPrivate: Boolean = false
-    ) {
-        val payload = JSONObject()
-            .put("menuItemId", menuItemId)
-            .put("pageUrl", pageUrl)
-            .put("editable", isEditable)
-            .put("frameId", frameId)
-            .apply {
-                selectionText?.let { put("selectionText", it) }
-                linkUrl?.let { put("linkUrl", it) }
-                srcUrl?.let { put("srcUrl", it) }
-                frameUrl?.let { put("frameUrl", it) }
-                mediaType?.let { put("mediaType", it) }
-            }
-            .toString()
-        val gen = v8WorkerClient.getWorkerGeneration(extensionId)
-        if (gen > 0) {
-            v8WorkerClient.evaluateEvent(extensionId, gen, "contextMenus.onClicked", payload)
-        }
-    }
+    ) = coreApi.triggerContextMenuClick(
+        extensionId = extensionId,
+        menuItemId = menuItemId,
+        pageUrl = pageUrl,
+        tabId = tabId,
+        selectionText = selectionText,
+        linkUrl = linkUrl,
+        srcUrl = srcUrl,
+        frameUrl = frameUrl,
+        isEditable = isEditable,
+        mediaType = mediaType,
+        frameId = frameId,
+        documentId = documentId
+    )
 
-    fun onPageStarted(view: android.webkit.WebView?, url: String?, tabId: String, isPrivate: Boolean) {}
-    fun onPageCommitVisible(view: android.webkit.WebView?, url: String?, tabId: String, isPrivate: Boolean) {}
-    fun onPageFinished(view: android.webkit.WebView?, url: String?, tabId: String, isPrivate: Boolean) {}
-    fun doUpdateVisitedHistory(view: android.webkit.WebView?, url: String?, isReload: Boolean, tabId: String, isPrivate: Boolean) {}
-    fun onReceivedError(view: android.webkit.WebView?, url: String, errorCode: Int, description: String, tabId: String, isPrivate: Boolean) {}
-    fun onReceivedHttpError(webView: android.webkit.WebView?, url: String, statusCode: Int, reasonPhrase: String, tabId: String, isPrivate: Boolean) {}
-    fun getExplicitContentSetting(settingType: String, url: String): String? = null
+    fun onPageStarted(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) =
+        coreApi.onPageStarted(view, url, tabId, isPrivate)
 
-    fun promptCrxUrlInstall(url: String) {
-        KiwiExtensionManagerState.openManagerUi()
-    }
+    fun onPageCommitVisible(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) =
+        coreApi.onPageCommitVisible(view, url, tabId, isPrivate)
+
+    fun onPageFinished(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) =
+        coreApi.onPageFinished(view, url, tabId, isPrivate)
+
+    fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean, tabId: String, isPrivate: Boolean) =
+        coreApi.doUpdateVisitedHistory(view, url, isReload, tabId, isPrivate)
+
+    fun onReceivedError(view: WebView?, url: String, errorCode: Int, description: String, tabId: String, isPrivate: Boolean) =
+        coreApi.onReceivedError(view, url, errorCode, description, tabId, isPrivate)
+
+    fun onReceivedHttpError(webView: WebView?, url: String, statusCode: Int, reasonPhrase: String, tabId: String, isPrivate: Boolean) =
+        coreApi.onReceivedHttpError(webView, url, statusCode, reasonPhrase, tabId, isPrivate)
+
+    fun getExplicitContentSetting(settingType: String, url: String): String? =
+        coreApi.getExplicitContentSetting(settingType, url)
+
+    fun promptCrxUrlInstall(url: String, suggestedName: String? = null) =
+        coreApi.promptCrxUrlInstall(url, suggestedName)
 
     fun handleHttpAuthRequest(
         host: String,
@@ -332,65 +343,71 @@ class KiwiExtensionEngine(private val context: Context) {
         tabId: String,
         isPrivate: Boolean,
         callback: (String?, String?, Boolean, Boolean) -> Unit
-    ) {
-        callback(null, null, false, false)
-    }
+    ) = coreApi.handleHttpAuthRequest(host, port, realm, url, isProxy, tabId, isPrivate, callback)
 
-    fun notifyTabUpdated(tabId: String, url: String) {}
-    fun notifyTabCreated(tabId: String, url: String) {}
-    fun notifyTabActivated(tabId: String) {}
-    fun notifyTabWillRemove(tabId: String) {}
-    fun notifyTabRemoved(tabId: String) {}
+    fun notifyTabUpdated(tabId: String, url: String, status: String = "complete") =
+        coreApi.notifyTabUpdated(tabId, url, status)
 
-    fun setupWebView(webView: android.webkit.WebView, tabId: String) {
-        KiwiExtensionUiHost(webView.context, this).attachToWebView(webView)
-    }
+    fun notifyTabCreated(tabId: String, url: String = "") =
+        coreApi.notifyTabCreated(tabId, url)
+
+    fun notifyTabActivated(tabId: String) =
+        coreApi.notifyTabActivated(tabId)
+
+    fun notifyTabWillRemove(tabId: String) =
+        coreApi.notifyTabWillRemove(tabId)
+
+    fun notifyTabRemoved(tabId: String) =
+        coreApi.notifyTabRemoved(tabId)
+
+    fun setupWebView(webView: WebView, tabId: String? = null) =
+        coreApi.setupWebView(webView, tabId)
 
     fun injectContentScripts(
-        webView: android.webkit.WebView,
+        webView: WebView,
         url: String,
         runAt: String,
         isPrivate: Boolean,
         tabId: String?
-    ) {}
+    ) = coreApi.injectContentScripts(webView, url, runAt, isPrivate, tabId)
 
-    fun closePopup() {}
-    fun closeSidePanel() {
-        KiwiCompatFlows.uiState.value = KiwiCompatFlows.uiState.value.copy(
-            showSidePanel = false,
-            activeSidePanelExtension = null,
-            activeSidePanelUrl = null
-        )
-    }
+    fun closePopup() = coreApi.closePopup()
+    fun closeSidePanel() = coreApi.closeSidePanel()
+    fun openSidePanel(extensionId: String, tabId: String? = null) = coreApi.openSidePanel(extensionId, tabId)
+    fun syncActiveSidePanelForTab(tabId: String) = coreApi.syncActiveSidePanelForTab(tabId)
+    fun closeExtensionPage() = coreApi.closeExtensionPage()
+    fun closeActiveHub() = coreApi.closeActiveHub()
+    fun closeStoreScreen() = coreApi.closeStoreScreen()
 
-    fun openSidePanel(extensionId: String, tabId: String) {}
-    fun syncActiveSidePanelForTab(tabId: String) {}
-    fun closeExtensionPage() {}
-    fun closeActiveHub() {}
-    fun closeStoreScreen() {}
+    fun getOmniboxSuggestions(keyword: String, query: String): List<OmniboxSuggestion> =
+        coreApi.getOmniboxSuggestions(keyword, query)
 
-    fun getOmniboxSuggestions(keyword: String, query: String): List<com.swift.browser.kiwiextension.ui.KiwiOmniboxSuggestion> = emptyList()
-    fun findOmniboxKeywordOwner(keyword: String): String? = null
-    fun triggerOmniboxInputEntered(extensionId: String, text: String, disposition: String) {}
-    fun deleteOmniboxSuggestion(extensionId: String, content: String) {}
-    fun triggerOmniboxInputStarted(extensionId: String) {}
-    fun triggerOmniboxInputChanged(extensionId: String, text: String) {}
-    fun triggerOmniboxInputCancelled(extensionId: String) {}
+    fun findOmniboxKeywordOwner(keyword: String): String? =
+        coreApi.findOmniboxKeywordOwner(keyword)
 
-    fun getActionState(extensionId: String, tabId: String?): com.swift.browser.kiwiextension.ui.KiwiActionUiState {
-        val st = getActionState(extensionId)
-        return com.swift.browser.kiwiextension.ui.KiwiActionUiState(
-            enabled = st?.optBoolean("enabled", true) ?: true,
-            title = st?.optString("title", "").orEmpty(),
-            badgeText = st?.optString("badgeText", "").orEmpty()
-        )
-    }
+    fun triggerOmniboxInputEntered(extensionId: String, text: String, disposition: String = "currentTab") =
+        coreApi.triggerOmniboxInputEntered(extensionId, text, disposition)
 
-    fun getExtensionIconFile(extension: com.swift.browser.kiwiextension.ui.KiwiExtensionEntry, tabId: String?): File? = null
+    fun deleteOmniboxSuggestion(extensionId: String, content: String) =
+        coreApi.deleteOmniboxSuggestion(extensionId, content)
 
-    fun launchExtension(extensionId: String, tabId: String?) {
-        openManagerUi()
-    }
+    fun triggerOmniboxInputStarted(extensionId: String) =
+        coreApi.triggerOmniboxInputStarted(extensionId)
+
+    fun triggerOmniboxInputChanged(extensionId: String, text: String) =
+        coreApi.triggerOmniboxInputChanged(extensionId, text)
+
+    fun triggerOmniboxInputCancelled(extensionId: String) =
+        coreApi.triggerOmniboxInputCancelled(extensionId)
+
+    fun getActionState(extensionId: String, tabId: String? = null): ExtensionActionState =
+        coreApi.getActionState(extensionId, tabId)
+
+    fun getExtensionIconFile(extension: ParsedExtension, tabId: String? = null): File? =
+        coreApi.getExtensionIconFile(extension, tabId)
+
+    fun launchExtension(extensionId: String, tabId: String? = null) =
+        coreApi.launchExtension(extensionId, tabId)
 }
 
 object KiwiExtensionEngineProvider {
