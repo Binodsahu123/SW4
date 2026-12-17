@@ -5,6 +5,7 @@ local.properties
 *.keystore
 .env
 .env.*
+!.env.example
 .build-outputs/
 build-outputs/
 *.apk
