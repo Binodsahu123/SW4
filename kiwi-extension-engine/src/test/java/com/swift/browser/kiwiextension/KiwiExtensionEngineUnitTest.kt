@@ -27,7 +27,7 @@ class KiwiExtensionEngineUnitTest {
         val id2 = KiwiTabIdMapper.getIntId("tab-beta")
         assertEquals(id1, KiwiTabIdMapper.getIntId("tab-alpha"))
         assertNotEquals(id1, id2)
-        assertEquals("tab-alpha", KiwiTabIdMapper.getUuid(id1))
+        assertEquals("tab-alpha", KiwiTabIdMapper.getUuidFromInt(id1))
     }
 
     @Test
