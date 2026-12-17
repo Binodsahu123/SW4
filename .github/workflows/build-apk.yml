@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     name: Build SwiftBrowser Release APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout Repository
@@ -22,6 +22,7 @@ jobs:
 
       - name: Install Native OpenVPN Build Prerequisites (SWIG)
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources
           sudo apt-get update
           sudo apt-get install -y swig
 
