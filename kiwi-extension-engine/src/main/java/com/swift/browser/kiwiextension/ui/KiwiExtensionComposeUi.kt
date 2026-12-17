@@ -52,7 +52,9 @@ data class KiwiUiState(
 
 data class KiwiActionUiState(
     val enabled: Boolean = true,
+    val visible: Boolean = true,
     val title: String = "",
+    val icon: String = "",
     val badgeText: String = "",
     val badgeBackgroundColor: String = "#1A73E8",
     val badgeTextColor: String = "#FFFFFF"
@@ -60,14 +62,16 @@ data class KiwiActionUiState(
 
 data class KiwiOmniboxSuggestion(
     val content: String,
-    val description: String = ""
+    val description: String = "",
+    val deletable: Boolean = false
 )
 
 data class KiwiDevToolsHost(
     val extensionId: String,
     val devtoolsUrl: String,
     val tabId: String = "",
-    val isIncognito: Boolean = false
+    val isIncognito: Boolean = false,
+    val isPrivate: Boolean = isIncognito
 )
 
 @Composable
@@ -100,7 +104,7 @@ fun KiwiExtensionBrandIcon(
     extension: KiwiExtensionEntry,
     api: KiwiExtensionEngine,
     modifier: Modifier = Modifier.size(20.dp),
-    tabId: String = ""
+    tabId: String? = ""
 ) {
     Icon(
         imageVector = Icons.Default.Build,

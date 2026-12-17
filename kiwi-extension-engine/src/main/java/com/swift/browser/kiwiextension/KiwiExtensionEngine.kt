@@ -289,6 +289,7 @@ class KiwiExtensionEngine(private val context: Context) {
         isEditable: Boolean = false,
         mediaType: String? = null,
         frameId: Int = 0,
+        documentId: String? = null,
         isPrivate: Boolean = false
     ) {
         val payload = JSONObject()
@@ -350,7 +351,7 @@ class KiwiExtensionEngine(private val context: Context) {
         url: String,
         runAt: String,
         isPrivate: Boolean,
-        tabId: String
+        tabId: String?
     ) {}
 
     fun closePopup() {}
@@ -376,7 +377,7 @@ class KiwiExtensionEngine(private val context: Context) {
     fun triggerOmniboxInputChanged(extensionId: String, text: String) {}
     fun triggerOmniboxInputCancelled(extensionId: String) {}
 
-    fun getActionState(extensionId: String, tabId: String): com.swift.browser.kiwiextension.ui.KiwiActionUiState {
+    fun getActionState(extensionId: String, tabId: String?): com.swift.browser.kiwiextension.ui.KiwiActionUiState {
         val st = getActionState(extensionId)
         return com.swift.browser.kiwiextension.ui.KiwiActionUiState(
             enabled = st?.optBoolean("enabled", true) ?: true,
@@ -385,9 +386,9 @@ class KiwiExtensionEngine(private val context: Context) {
         )
     }
 
-    fun getExtensionIconFile(extension: com.swift.browser.kiwiextension.ui.KiwiExtensionEntry, tabId: String): File? = null
+    fun getExtensionIconFile(extension: com.swift.browser.kiwiextension.ui.KiwiExtensionEntry, tabId: String?): File? = null
 
-    fun launchExtension(extensionId: String, tabId: String) {
+    fun launchExtension(extensionId: String, tabId: String?) {
         openManagerUi()
     }
 }
