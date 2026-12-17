@@ -4,16 +4,9 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,10 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.swift.browser.kiwiextension.KiwiExtensionEngineProvider
 import com.swift.browser.kiwiextension.KiwiExtensionUiHost
@@ -35,8 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Pure standalone Kiwi Extensions Manager Sheet hosting `assets/kiwi_extensions_ui/extensions.html`
- * with a native ZIP/CRX package picker and live WebUI refresh.
+ * Pure Kiwi Extensions Manager Sheet hosting the compiled upstream Kiwi WebUI
+ * (`assets/kiwi_extensions_ui/extensions.html` + `extensions.js`) without any custom Compose toolbar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,36 +81,14 @@ fun KiwiExtensionsManagerSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 4.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = {
-                    packagePicker.launch(arrayOf("application/zip", "application/x-chrome-extension", "application/octet-stream", "*/*"))
-                }) {
-                    Text("+ Load (.zip / .crx)")
+        AndroidView(
+            factory = { ctx ->
+                WebView(ctx).also { webView ->
+                    webViewRef = webView
+                    uiHost.openManagerInWebView(webView)
                 }
-                TextButton(onClick = onDismiss) {
-                    Text("Close")
-                }
-            }
-            AndroidView(
-                factory = { ctx ->
-                    WebView(ctx).also { webView ->
-                        webViewRef = webView
-                        uiHost.openManagerInWebView(webView)
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

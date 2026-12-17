@@ -65,6 +65,10 @@ object KiwiChromeResourcesShim {
         (function() {
           if (window.__kiwiChromeApiReady) return;
           window.__kiwiChromeApiReady = true;
+          if (document.documentElement) document.documentElement.classList.remove('loading');
+          document.addEventListener('DOMContentLoaded', function() {
+            document.documentElement && document.documentElement.classList.remove('loading');
+          });
 
           var bridge = window.KiwiExtensionsBridge;
           function makeEvent() {
@@ -249,16 +253,173 @@ export class Debouncer {
     return d;
   }
 }
+
+function resolvePath(ctx, expr) {
+  const clean = String(expr || '').trim();
+  const neg = clean.startsWith('!');
+  const key = neg ? clean.slice(1).trim() : clean;
+  const callMatch = key.match(/^([a-zA-Z0-9_$.]+)\((.*)\)$/);
+  let val;
+  if (callMatch) {
+    const fn = ctx[callMatch[1]];
+    const args = callMatch[2].trim()
+      ? callMatch[2].split(',').map(a => resolvePath(ctx, a.trim()))
+      : [];
+    val = typeof fn === 'function' ? fn.apply(ctx, args) : undefined;
+  } else {
+    val = key.split('.').reduce((o, k) => (o != null ? o[k] : undefined), ctx);
+  }
+  return neg ? !val : val;
+}
+
+function evalBindingText(ctx, raw) {
+  return String(raw).replace(/(\[\[|\{\{)([\s\S]*?)(\]\]|\}\})/g, (_, _o, expr) => {
+    const v = resolvePath(ctx, expr);
+    return v == null ? '' : String(v);
+  });
+}
+
+function extractSingleExpr(raw) {
+  const m = String(raw || '').trim().match(/^(?:\[\[|\{\{)([\s\S]*?)(?:\]\]|\}\})$/);
+  return m ? m[1].trim() : null;
+}
+
+function bindSubtree(host, root) {
+  if (!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  const elems = [];
+  let n;
+  while ((n = walker.nextNode())) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      if (n.nodeValue && (n.nodeValue.includes('[[') || n.nodeValue.includes('{{'))) {
+        n.__tpl = n.nodeValue;
+        textNodes.push(n);
+      }
+    } else if (n.nodeType === Node.ELEMENT_NODE) {
+      elems.push(n);
+    }
+  }
+  textNodes.forEach(tn => { tn.nodeValue = evalBindingText(host, tn.__tpl); });
+  elems.forEach(el => {
+    if (el.tagName === 'TEMPLATE') {
+      const isType = el.getAttribute('is');
+      if (isType === 'dom-if') {
+        const expr = extractSingleExpr(el.getAttribute('if'));
+        const show = expr ? !!resolvePath(host, expr) : false;
+        if (!el.__anchor) {
+          el.__anchor = document.createComment('dom-if');
+          el.parentNode && el.parentNode.insertBefore(el.__anchor, el.nextSibling);
+          el.__nodes = [];
+        }
+        if (show && el.__nodes.length === 0) {
+          const frag = el.content.cloneNode(true);
+          el.__nodes = Array.from(frag.childNodes);
+          el.__anchor.parentNode && el.__anchor.parentNode.insertBefore(frag, el.__anchor);
+          el.__nodes.forEach(cn => cn.nodeType === 1 && bindSubtree(host, cn));
+        } else if (!show && el.__nodes.length > 0) {
+          el.__nodes.forEach(cn => cn.remove());
+          el.__nodes = [];
+        }
+      } else if (isType === 'dom-repeat') {
+        const expr = extractSingleExpr(el.getAttribute('items'));
+        const items = (expr && resolvePath(host, expr)) || [];
+        const asName = el.getAttribute('as') || 'item';
+        if (!el.__anchor) {
+          el.__anchor = document.createComment('dom-repeat');
+          el.parentNode && el.parentNode.insertBefore(el.__anchor, el.nextSibling);
+          el.__nodes = [];
+        }
+        el.__nodes.forEach(cn => cn.remove());
+        el.__nodes = [];
+        if (Array.isArray(items) && el.__anchor.parentNode) {
+          items.forEach((item, index) => {
+            const frag = el.content.cloneNode(true);
+            const scope = Object.create(host);
+            scope[asName] = item;
+            scope.index = index;
+            const added = Array.from(frag.childNodes);
+            el.__anchor.parentNode.insertBefore(frag, el.__anchor);
+            added.forEach(cn => {
+              if (cn.nodeType === 1) {
+                cn.__modelScope = scope;
+                bindSubtree(scope, cn);
+              }
+              el.__nodes.push(cn);
+            });
+          });
+        }
+      }
+      return;
+    }
+
+    if (!el.__boundAttrs) {
+      el.__boundAttrs = Array.from(el.attributes).map(a => ({ name: a.name, value: a.value }));
+      el.__boundAttrs.forEach(a => {
+        if (a.name.startsWith('on-')) {
+          const ev = a.name.slice(3);
+          const fnName = a.value.trim();
+          el.addEventListener(ev, (e) => {
+            const targetCtx = host.__rawHost || host;
+            if (typeof targetCtx[fnName] === 'function') {
+              if (el.__modelScope) e.model = el.__modelScope;
+              targetCtx[fnName](e);
+            }
+          });
+        }
+      });
+    }
+
+    el.__boundAttrs.forEach(a => {
+      if (a.name.startsWith('on-')) return;
+      const single = extractSingleExpr(a.value);
+      if (a.name.endsWith('$')) {
+        const attrName = a.name.slice(0, -1);
+        const val = single ? resolvePath(host, single) : evalBindingText(host, a.value);
+        if (val === false || val == null) el.removeAttribute(attrName);
+        else el.setAttribute(attrName, val === true ? '' : String(val));
+      } else if (single) {
+        const val = resolvePath(host, single);
+        const prop = a.name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        el[prop] = val;
+      } else if (a.value.includes('[[') || a.value.includes('{{')) {
+        const val = evalBindingText(host, a.value);
+        const prop = a.name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        el[prop] = val;
+      }
+    });
+  });
+}
+
 export class PolymerElement extends HTMLElement {
   constructor() {
     super();
     this.$ = {};
+    this.__data = {};
     const props = this.constructor.properties || {};
     for (const k of Object.keys(props)) {
       const def = props[k];
-      if (this[k] === undefined && def && def.value !== undefined) {
-        this[k] = typeof def.value === 'function' ? def.value.call(this) : def.value;
+      if (!(k in this) || this[k] === undefined) {
+        this.__data[k] = def && def.value !== undefined
+          ? (typeof def.value === 'function' ? def.value.call(this) : def.value)
+          : undefined;
+      } else {
+        this.__data[k] = this[k];
       }
+      Object.defineProperty(this, k, {
+        configurable: true,
+        enumerable: true,
+        get: () => this.__data[k],
+        set: (v) => {
+          const old = this.__data[k];
+          if (old === v) return;
+          this.__data[k] = v;
+          if (def && typeof def.observer === 'string' && typeof this[def.observer] === 'function') {
+            try { this[def.observer](v, old); } catch (_) {}
+          }
+          this._renderBindings();
+        }
+      });
     }
   }
   connectedCallback() {
@@ -275,17 +436,30 @@ export class PolymerElement extends HTMLElement {
       this.__readyCalled = true;
       try { this.ready(); } catch (e) { console.warn('[KiwiPolymer ready]', e); }
     }
+    this._renderBindings();
+  }
+  _renderBindings() {
+    if (this.shadowRoot && !this.__rendering) {
+      this.__rendering = true;
+      try { bindSubtree(this, this.shadowRoot); } catch (e) { console.warn('[KiwiPolymer bind]', e); }
+      this.__rendering = false;
+    }
   }
   set(path, val) {
     const parts = String(path).split('.');
+    if (parts.length === 1) {
+      this[parts[0]] = val;
+      return;
+    }
     let obj = this;
     for (let i = 0; i < parts.length - 1; i++) {
       if (!obj[parts[i]]) obj[parts[i]] = {};
       obj = obj[parts[i]];
     }
     obj[parts[parts.length - 1]] = val;
+    this._renderBindings();
   }
-  notifyPath() {}
+  notifyPath() { this._renderBindings(); }
   fire(name, detail) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
@@ -390,22 +564,95 @@ export class FocusOutlineManager {
 import { PolymerElement } from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 export class CrViewManagerElement extends PolymerElement {
   switchView(viewId) {
-    this.querySelectorAll('[slot="view"]').forEach(v => {
-      v.style.display = v.id === viewId ? '' : 'none';
+    this.querySelectorAll('[slot="view"], [id]').forEach(v => {
+      if (v.getAttribute('slot') === 'view' || v.id === 'items-list' || v.id === 'details-view' || v.id === 'error-page') {
+        v.style.display = v.id === viewId ? '' : 'none';
+      }
     });
     return Promise.resolve();
   }
 }
-export class CrCheckboxElement extends PolymerElement {}
+export class CrCheckboxElement extends PolymerElement {
+  connectedCallback() {
+    if (!this.shadowRoot) {
+      const r = this.attachShadow({ mode: 'open' });
+      r.innerHTML = '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox"><slot></slot></label>';
+      const inp = r.querySelector('input');
+      inp.checked = !!this.checked;
+      inp.addEventListener('change', () => {
+        this.checked = inp.checked;
+        this.dispatchEvent(new CustomEvent('change', { detail: inp.checked, bubbles: true, composed: true }));
+      });
+      this._inp = inp;
+    }
+  }
+  set checked(v) { this._c = !!v; if (this._inp) this._inp.checked = this._c; }
+  get checked() { return !!this._c; }
+}
+export class CrToggleElement extends PolymerElement {
+  connectedCallback() {
+    if (!this.shadowRoot) {
+      const r = this.attachShadow({ mode: 'open' });
+      r.innerHTML = '<input type="checkbox" style="width:38px;height:20px;accent-color:var(--google-blue-600,#1a73e8);cursor:pointer">';
+      const inp = r.querySelector('input');
+      inp.checked = !!this.checked;
+      inp.addEventListener('change', () => {
+        this.checked = inp.checked;
+        this.dispatchEvent(new CustomEvent('change', { detail: inp.checked, bubbles: true, composed: true }));
+      });
+      this._inp = inp;
+    }
+  }
+  set checked(v) { this._c = !!v; if (this._inp) this._inp.checked = this._c; }
+  get checked() { return !!this._c; }
+}
+export class CrToolbarElement extends PolymerElement {
+  connectedCallback() {
+    if (!this.shadowRoot) {
+      const r = this.attachShadow({ mode: 'open' });
+      r.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--md-toolbar-color,#292a2d);border-bottom:1px solid var(--cr-separator-color,#3c4043)">' +
+        '<button id="menuBtn" style="background:none;border:none;color:inherit;font-size:20px;cursor:pointer">&#9776;</button>' +
+        '<span style="font-size:18px;font-weight:600">' + (this.getAttribute('page-name') || 'Extensions') + '</span>' +
+        '<input id="search" placeholder="' + (this.getAttribute('search-prompt') || 'Search extensions') + '" style="flex:1;margin-left:8px;padding:6px 12px;border-radius:18px;border:1px solid var(--cr-separator-color,#5f6368);background:transparent;color:inherit">' +
+        '</div><div style="padding:4px 12px"><slot></slot></div>';
+      r.getElementById('menuBtn').addEventListener('click', () => this.fire('cr-toolbar-menu-tap'));
+      r.getElementById('search').addEventListener('input', (e) => this.fire('search-changed', e.target.value));
+    }
+  }
+}
+export class CrButtonElement extends PolymerElement {
+  connectedCallback() {
+    if (!this.shadowRoot) {
+      const r = this.attachShadow({ mode: 'open' });
+      r.innerHTML = '<button style="padding:6px 12px;border-radius:6px;border:1px solid var(--cr-separator-color,#5f6368);background:transparent;color:var(--google-blue-600,#8ab4f8);font-size:13px;cursor:pointer"><slot></slot></button>';
+    }
+  }
+}
+export class CrLazyRenderElement extends PolymerElement {
+  get() {
+    if (!this._inst) {
+      const tpl = this.querySelector('template');
+      if (tpl) {
+        const frag = tpl.content.cloneNode(true);
+        this._inst = frag.firstElementChild;
+        this.parentNode && this.parentNode.insertBefore(frag, this.nextSibling);
+      }
+    }
+    return this._inst;
+  }
+}
+if (!customElements.get('cr-view-manager')) customElements.define('cr-view-manager', CrViewManagerElement);
+if (!customElements.get('cr-checkbox')) customElements.define('cr-checkbox', CrCheckboxElement);
+if (!customElements.get('cr-toggle')) customElements.define('cr-toggle', CrToggleElement);
+if (!customElements.get('cr-toolbar')) customElements.define('cr-toolbar', CrToolbarElement);
+if (!customElements.get('cr-button')) customElements.define('cr-button', CrButtonElement);
+if (!customElements.get('cr-lazy-render')) customElements.define('cr-lazy-render', CrLazyRenderElement);
+
 export const CrActionMenuElement = PolymerElement;
 export const CrDialogElement = PolymerElement;
 export const CrDrawerElement = PolymerElement;
-export const CrToolbarElement = PolymerElement;
 export const CrInputElement = PolymerElement;
-export const CrToggleElement = PolymerElement;
-export const CrButtonElement = PolymerElement;
-export const CrIconButtonElement = PolymerElement;
-export const CrLazyRenderElement = PolymerElement;
+export const CrIconButtonElement = CrButtonElement;
 export const CrRadioGroupElement = PolymerElement;
 export const CrRadioButtonElement = PolymerElement;
 export const CrLinkRowElement = PolymerElement;
