@@ -40,7 +40,7 @@ class KiwiAdBlockDnrBridge(private val context: Context) {
                 sourceDocumentUrl = pageUrl,
                 resourceType = "other",
                 method = "get"
-            ).shouldBlock
+            )?.shouldBlock == true
         }.getOrDefault(false)
         return if (blocked) {
             WebResourceResponse("text/plain", "utf-8", 204, "Blocked by AdBlock Rust", emptyMap(), ByteArrayInputStream(ByteArray(0)))

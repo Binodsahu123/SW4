@@ -69,8 +69,8 @@ Java_com_swift_browser_kiwiextension_KiwiNativeCoreBridge_nativeMatchUrlPattern(
     JNIEnv* env, jobject /*thiz*/, jstring jpattern, jstring jurl) {
   std::string pat_str = JStringToStdString(env, jpattern);
   std::string url_str = JStringToStdString(env, jurl);
-  extensions::URLPattern pattern(extensions::URLPattern::SCHEME_ALL);
-  if (pattern.Parse(pat_str) != extensions::URLPattern::ParseResult::kSuccess) {
+  URLPattern pattern(URLPattern::SCHEME_ALL);
+  if (pattern.Parse(pat_str) != URLPattern::ParseResult::kSuccess) {
     return JNI_FALSE;
   }
   return pattern.MatchesURL(GURL(url_str)) ? JNI_TRUE : JNI_FALSE;
