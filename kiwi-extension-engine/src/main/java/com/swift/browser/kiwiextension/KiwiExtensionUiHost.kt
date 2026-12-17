@@ -395,9 +395,7 @@ class KiwiExtensionUiHost(
         @JavascriptInterface
         fun toggleExtension(extensionId: String, enabled: Boolean): Boolean {
             runCatching {
-                runBlocking(Dispatchers.IO) {
-                    engine.coreApi.toggleExtension(extensionId, enabled)
-                }
+                engine.coreApi.setEnabled(extensionId, enabled)
             }
             if (!enabled) engine.disableExtension(extensionId)
             return true
@@ -406,9 +404,7 @@ class KiwiExtensionUiHost(
         @JavascriptInterface
         fun removeExtension(extensionId: String): Boolean {
             runCatching {
-                runBlocking(Dispatchers.IO) {
-                    engine.coreApi.uninstallExtension(extensionId)
-                }
+                engine.coreApi.uninstallExtension(extensionId)
             }
             engine.removeExtension(extensionId)
             return true
@@ -448,6 +444,7 @@ class KiwiExtensionUiHost(
         @JavascriptInterface
         fun setDeveloperMode(enabled: Boolean) {
             uiPrefs.edit().putBoolean("developer_mode", enabled).apply()
+            runCatching { engine.coreApi.setDeveloperModeEnabled(enabled) }
         }
     }
 }

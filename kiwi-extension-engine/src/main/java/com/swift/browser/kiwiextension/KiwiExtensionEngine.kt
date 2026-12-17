@@ -261,7 +261,7 @@ class KiwiExtensionEngine(private val context: Context) {
     val uiState: StateFlow<ExtensionUiState>
         get() = coreApi.uiState
 
-    val actionStateVersion: StateFlow<Int>
+    val actionStateVersion: StateFlow<Long>
         get() = coreApi.actionStateVersion
 
     val omniboxSuggestionsVersion: StateFlow<Int>
@@ -310,14 +310,23 @@ class KiwiExtensionEngine(private val context: Context) {
         documentId = documentId
     )
 
-    fun onPageStarted(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) =
-        coreApi.onPageStarted(view, url, tabId, isPrivate)
+    fun onPageStarted(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) {
+        if (view != null && !url.isNullOrBlank()) {
+            coreApi.onPageStarted(view, url, tabId, isPrivate)
+        }
+    }
 
-    fun onPageCommitVisible(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) =
-        coreApi.onPageCommitVisible(view, url, tabId, isPrivate)
+    fun onPageCommitVisible(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) {
+        if (view != null && !url.isNullOrBlank()) {
+            coreApi.onPageCommitVisible(view, url, tabId, isPrivate)
+        }
+    }
 
-    fun onPageFinished(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) =
-        coreApi.onPageFinished(view, url, tabId, isPrivate)
+    fun onPageFinished(view: WebView?, url: String?, tabId: String, isPrivate: Boolean) {
+        if (view != null && !url.isNullOrBlank()) {
+            coreApi.onPageFinished(view, url, tabId, isPrivate)
+        }
+    }
 
     fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean, tabId: String, isPrivate: Boolean) =
         coreApi.doUpdateVisitedHistory(view, url, isReload, tabId, isPrivate)

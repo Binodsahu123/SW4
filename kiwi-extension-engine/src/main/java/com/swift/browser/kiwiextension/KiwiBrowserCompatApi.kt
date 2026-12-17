@@ -2,14 +2,14 @@ package com.swift.browser.kiwiextension
 
 import android.content.Context
 import android.webkit.WebView
-import com.swift.browser.extensionengine.ChromeWebStoreBridge
 import com.swift.browser.extensionengine.ContextMenuItem
 import com.swift.browser.extensionengine.ExtensionContextMenusAdapter
 import com.swift.browser.extensionengine.ExtensionFontSettingsRuntime
 import com.swift.browser.extensionengine.ExtensionIdentityAdapter
 import com.swift.browser.extensionengine.ExtensionPageLoader
-import com.swift.browser.extensionengine.WebViewBridge
-import com.swift.browser.extensionengine.security.DesktopPolicy
+import com.swift.browser.extensionengine.ExtensionWebStoreManager
+import com.swift.browser.extensionengine.KiwiDesktopPolicy as EngineDesktopPolicy
+import com.swift.browser.extensionengine.nativecore.WebViewCanonicalFrameBridge
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,7 +71,7 @@ object KiwiExtensionPageLoader {
 
 object KiwiDesktopPolicy {
     fun isProtectedFromExtensionAccess(url: String): Boolean =
-        DesktopPolicy.isProtectedFromExtensionAccess(url)
+        EngineDesktopPolicy.isProtectedFromExtensionAccess(url)
 }
 
 object KiwiIdentityBridge {
@@ -81,7 +81,7 @@ object KiwiIdentityBridge {
 
 object KiwiWebStoreHelper {
     fun isDirectCrxDownloadUrl(url: String): Boolean =
-        ChromeWebStoreBridge.isDirectCrxDownloadUrl(url)
+        ExtensionWebStoreManager.isDirectCrxDownloadUrl(url)
 }
 
 object KiwiFontSettingsRuntime {
@@ -92,18 +92,20 @@ object KiwiFontSettingsRuntime {
 
 object KiwiWebViewBridge {
     fun prepare(webView: WebView, tabId: String) {
-        WebViewBridge.prepare(webView, tabId)
+        WebViewCanonicalFrameBridge.prepare(webView, tabId)
     }
 
     fun prepareExtensionWorld(webView: WebView, tabId: String) {
-        WebViewBridge.prepareExtensionWorld(webView, tabId)
+        WebViewCanonicalFrameBridge.prepare(webView, tabId)
     }
 
     fun onNavigation(webView: WebView?, tabId: String, url: String) {
-        WebViewBridge.onNavigation(webView, tabId, url)
+        if (webView != null) {
+            WebViewCanonicalFrameBridge.onNavigation(webView, tabId, url)
+        }
     }
 
     fun execute(webView: WebView, code: String, world: String = "ISOLATED") {
-        WebViewBridge.execute(webView, code, world)
+        webView.post { webView.evaluateJavascript(code, null) }
     }
 }
