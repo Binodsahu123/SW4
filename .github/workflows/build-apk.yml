@@ -78,6 +78,12 @@ jobs:
         continue-on-error: true
         run: ./gradlew :vpn-engine:testDebugUnitTest :browser-engine:testDebugUnitTest --stacktrace
 
+      - name: Generate fallback debug.keystore if missing
+        run: |
+          if [ ! -f debug.keystore ] && [ ! -f release.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Build Release APK
         run: ./gradlew assembleRelease --stacktrace
 
