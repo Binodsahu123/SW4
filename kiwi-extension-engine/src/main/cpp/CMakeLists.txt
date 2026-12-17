@@ -38,8 +38,12 @@ add_library(kiwi_extension_core SHARED
 
 target_include_directories(kiwi_extension_core PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
-    ${CMAKE_CURRENT_LIST_DIR}/../../../upstream/kiwi-src-next
     ${CMAKE_CURRENT_LIST_DIR}/chromium_shims
+    ${CMAKE_CURRENT_LIST_DIR}/../../../upstream/kiwi-src-next
+)
+
+target_compile_options(kiwi_extension_core PRIVATE
+    -include "${CMAKE_CURRENT_LIST_DIR}/chromium_shims/build/build_config.h"
 )
 
 find_library(log-lib log)
