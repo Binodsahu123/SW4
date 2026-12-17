@@ -35,11 +35,15 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;28.2.13676358" "ndk;29.0.14206865"
 
-      - name: Symlink /opt/android-sdk for gradle.properties compatibility
+      - name: Symlink /opt/android-sdk and /opt/android/sdk for gradle.properties compatibility
         run: |
           if [ ! -e /opt/android-sdk ]; then
             sudo mkdir -p /opt
             sudo ln -s "$ANDROID_SDK_ROOT" /opt/android-sdk
+          fi
+          if [ ! -e /opt/android/sdk ]; then
+            sudo mkdir -p /opt/android
+            sudo ln -s "$ANDROID_SDK_ROOT" /opt/android/sdk
           fi
 
       - name: Cache Native OpenVPN Binaries (ics-openvpn)
