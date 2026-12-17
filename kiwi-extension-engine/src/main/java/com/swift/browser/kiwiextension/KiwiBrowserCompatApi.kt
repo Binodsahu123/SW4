@@ -78,9 +78,19 @@ object KiwiIdentityBridge {
 }
 
 object KiwiWebStoreHelper {
-    fun isDirectCrxDownloadUrl(url: String): Boolean =
-        url.endsWith(".crx", ignoreCase = true) ||
+    fun isDirectCrxDownloadUrl(
+        url: String,
+        mimeType: String = "",
+        contentDisposition: String = ""
+    ): Boolean {
+        KiwiNativeCoreBridge.isExtensionDownload(url, mimeType, contentDisposition)?.let { return it }
+        val clean = url.substringBefore('?').substringBefore('#')
+        return clean.endsWith(".crx", ignoreCase = true) ||
+            clean.endsWith(".user.js", ignoreCase = true) ||
+            mimeType.equals("application/x-chrome-extension", ignoreCase = true) ||
+            contentDisposition.contains(".crx", ignoreCase = true) ||
             url.contains("clients2.google.com/service/update2/crx", ignoreCase = true)
+    }
 }
 
 object KiwiFontSettingsRuntime {

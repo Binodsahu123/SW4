@@ -132,6 +132,32 @@ object KiwiNativeCoreBridge {
         return runCatching { nativeMatchesUpstreamUrlPattern(pattern, url) }.getOrNull()
     }
 
+    fun isExtensionDownload(url: String, mimeType: String = "", contentDisposition: String = ""): Boolean? {
+        if (url.isBlank() || !ensureLoaded()) return null
+        return runCatching { nativeIsExtensionDownload(url, mimeType, contentDisposition) }.getOrNull()
+    }
+
+    fun buildWebstoreCrxUrl(extensionId: String, prodVersion: String = "124.0.0.0"): String? {
+        if (extensionId.isBlank() || !ensureLoaded()) return null
+        return runCatching { nativeBuildWebstoreCrxUrl(extensionId, prodVersion) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    fun inspectCrxHeader(packageBytes: ByteArray): JSONObject? {
+        if (packageBytes.isEmpty() || !ensureLoaded()) return null
+        return runCatching { JSONObject(nativeInspectCrxHeaderJson(packageBytes)) }.getOrNull()
+    }
+
+    fun isSafeArchiveEntryPath(entryName: String): Boolean {
+        if (entryName.isBlank()) return false
+        if (!ensureLoaded()) return !entryName.contains("..") && !entryName.startsWith("/")
+        return runCatching { nativeIsSafeArchiveEntryPath(entryName) }.getOrDefault(false)
+    }
+
+    private external fun nativeIsExtensionDownload(url: String, mimeType: String, contentDisposition: String): Boolean
+    private external fun nativeBuildWebstoreCrxUrl(extensionId: String, prodVersion: String): String
+    private external fun nativeInspectCrxHeaderJson(packageBytes: ByteArray): String
+    private external fun nativeIsSafeArchiveEntryPath(entryName: String): Boolean
+
     private external fun nativeRegisterEnabled(extId: String, version: String, installPath: String, manifestVersion: Int): Int
     private external fun nativeDisableExtension(extId: String): Boolean
     private external fun nativeRemoveExtension(extId: String): Boolean

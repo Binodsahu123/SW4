@@ -7,6 +7,7 @@
 #include "kiwi_api_router.h"
 #include "kiwi_content_scripts.h"
 #include "kiwi_extension_registry.h"
+#include "kiwi_installer_core.h"
 #include "kiwi_manifest_handler.h"
 #include "kiwi_ui_action_store.h"
 #include "extensions/common/constants.h"
@@ -303,6 +304,54 @@ Java_com_swift_browser_kiwiextension_KiwiNativeCoreBridge_nativeMatchesUpstreamU
             return JNI_FALSE;
         }
         return pat.MatchesURL(JString(env, url)) ? JNI_TRUE : JNI_FALSE;
+    } catch (...) {
+        return JNI_FALSE;
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_swift_browser_kiwiextension_KiwiNativeCoreBridge_nativeIsExtensionDownload(
+    JNIEnv* env, jobject, jstring url, jstring mimeType, jstring contentDisposition) {
+    try {
+        return kiwi::extension::KiwiInstallerCore::IsExtensionDownload(
+            JString(env, url), JString(env, mimeType), JString(env, contentDisposition))
+            ? JNI_TRUE : JNI_FALSE;
+    } catch (...) {
+        return JNI_FALSE;
+    }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_swift_browser_kiwiextension_KiwiNativeCoreBridge_nativeBuildWebstoreCrxUrl(
+    JNIEnv* env, jobject, jstring extensionId, jstring prodVersion) {
+    try {
+        return ToJString(env, kiwi::extension::KiwiInstallerCore::BuildWebstoreCrxUrl(
+            JString(env, extensionId), JString(env, prodVersion)));
+    } catch (...) {
+        return ToJString(env, "");
+    }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_swift_browser_kiwiextension_KiwiNativeCoreBridge_nativeInspectCrxHeaderJson(
+    JNIEnv* env, jobject, jbyteArray packageBytes) {
+    if (!packageBytes) return ToJString(env, "{\"valid\":false,\"error\":\"null bytes\"}");
+    try {
+        const jsize len = env->GetArrayLength(packageBytes);
+        std::vector<uint8_t> buf(static_cast<size_t>(len));
+        env->GetByteArrayRegion(packageBytes, 0, len, reinterpret_cast<jbyte*>(buf.data()));
+        return ToJString(env, kiwi::extension::KiwiInstallerCore::InspectCrxHeaderJson(buf.data(), buf.size()));
+    } catch (...) {
+        return ToJString(env, "{\"valid\":false,\"error\":\"jni error\"}");
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_swift_browser_kiwiextension_KiwiNativeCoreBridge_nativeIsSafeArchiveEntryPath(
+    JNIEnv* env, jobject, jstring entryName) {
+    try {
+        return kiwi::extension::KiwiInstallerCore::IsSafeArchiveEntryPath(JString(env, entryName))
+            ? JNI_TRUE : JNI_FALSE;
     } catch (...) {
         return JNI_FALSE;
     }

@@ -157,7 +157,15 @@ class KiwiExtensionEngine(private val context: Context) {
     }
 
     private fun installFromBytes(rawBytes: ByteArray, suggestedId: String?): KiwiExtensionEntry {
-        val zipBytes = stripCrxHeaderIfNeeded(rawBytes)
+        val headerInfo = KiwiNativeCoreBridge.inspectCrxHeader(rawBytes)
+        val zipBytes = if (headerInfo != null && headerInfo.optBoolean("valid", false)) {
+            val offset = headerInfo.optInt("zipOffset", 0)
+            if (offset > 0 && offset < rawBytes.size) rawBytes.copyOfRange(offset, rawBytes.size) else rawBytes
+        } else {
+            stripCrxHeaderIfNeeded(rawBytes)
+        }
+        val nativeCrxId = headerInfo?.optString("extensionId", "").orEmpty()
+
         val tempDir = File(appContext.cacheDir, "kiwi_ext_tmp_${System.nanoTime()}").apply { mkdirs() }
         try {
             unzipBytes(ByteArrayInputStream(zipBytes), tempDir)
@@ -165,7 +173,9 @@ class KiwiExtensionEngine(private val context: Context) {
                 ?: error("manifest.json not found in extension package")
             val manifestJson = File(unpackedRoot, "manifest.json").readText()
             val manifest = JSONObject(manifestJson)
-            val extId = suggestedId?.takeIf { it.isNotBlank() } ?: deriveExtensionId(manifest, zipBytes)
+            val extId = suggestedId?.takeIf { it.isNotBlank() }
+                ?: nativeCrxId.takeIf { it.isNotBlank() }
+                ?: deriveExtensionId(manifest, zipBytes)
 
             val targetDir = File(getExtensionsRootDir(), extId)
             if (targetDir.exists()) targetDir.deleteRecursively()
@@ -227,17 +237,19 @@ class KiwiExtensionEngine(private val context: Context) {
         ZipInputStream(input).use { zis ->
             var entry = zis.nextEntry
             while (entry != null) {
-                val outFile = File(destDir, entry.name)
-                if (outFile.canonicalPath.startsWith(destCanonical + File.separator)) {
-                    if (entry.isDirectory) {
-                        outFile.mkdirs()
-                    } else {
-                        outFile.parentFile?.mkdirs()
-                        outFile.outputStream().use { out ->
-                            val buf = ByteArray(8192)
-                            var len: Int
-                            while (zis.read(buf).also { len = it } > 0) {
-                                out.write(buf, 0, len)
+                if (KiwiNativeCoreBridge.isSafeArchiveEntryPath(entry.name)) {
+                    val outFile = File(destDir, entry.name)
+                    if (outFile.canonicalPath.startsWith(destCanonical + File.separator)) {
+                        if (entry.isDirectory) {
+                            outFile.mkdirs()
+                        } else {
+                            outFile.parentFile?.mkdirs()
+                            outFile.outputStream().use { out ->
+                                val buf = ByteArray(8192)
+                                var len: Int
+                                while (zis.read(buf).also { len = it } > 0) {
+                                    out.write(buf, 0, len)
+                                }
                             }
                         }
                     }

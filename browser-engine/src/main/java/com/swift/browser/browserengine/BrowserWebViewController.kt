@@ -366,9 +366,14 @@ class BrowserWebViewController(
                 true
             }
 
-            // Download Listener (with Kiwi Browser style direct .crx extension interception)
+            // Download Listener (with Kiwi Browser style direct .crx / .user.js / x-chrome-extension interception)
             setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
-                if (com.swift.browser.kiwiextension.KiwiWebStoreHelper.isDirectCrxDownloadUrl(url)) {
+                if (com.swift.browser.kiwiextension.KiwiWebStoreHelper.isDirectCrxDownloadUrl(
+                        url = url,
+                        mimeType = mimetype ?: "",
+                        contentDisposition = contentDisposition ?: ""
+                    )
+                ) {
                     com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
                         .promptCrxUrlInstall(url)
                 } else {

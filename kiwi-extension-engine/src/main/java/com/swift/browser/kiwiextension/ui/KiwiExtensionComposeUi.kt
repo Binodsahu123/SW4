@@ -137,7 +137,8 @@ fun KiwiExtensionChromeStoreFloatingButton(
 
     FloatingActionButton(
         onClick = {
-            val crxUrl = "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=124.0.0.0&acceptformat=crx2,crx3&x=id%3D${cwsExtId}%26uc"
+            val crxUrl = com.swift.browser.kiwiextension.KiwiNativeCoreBridge.buildWebstoreCrxUrl(cwsExtId)
+                ?: "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=124.0.0.0&acceptformat=crx2,crx3&x=id%3D${cwsExtId}%26uc"
             api.promptCrxUrlInstall(crxUrl, cwsExtId)
         },
         modifier = modifier

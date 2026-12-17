@@ -13,6 +13,7 @@ add_library(kiwi_extension_core SHARED
     kiwi_ui_action_store.cpp
     kiwi_api_router.cpp
     kiwi_content_scripts.cpp
+    kiwi_installer_core.cpp
     ../../../upstream/kiwi-src-next/extensions/common/constants.cc
     ../../../upstream/kiwi-src-next/extensions/common/error_utils.cc
     ../../../upstream/kiwi-src-next/extensions/common/extension_urls.cc
