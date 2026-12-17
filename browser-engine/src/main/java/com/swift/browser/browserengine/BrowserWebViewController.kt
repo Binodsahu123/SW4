@@ -513,7 +513,10 @@ class BrowserWebViewController(
                             e.printStackTrace()
                         }
                     }
-                    val isDesktop = try { com.swift.browser.desktopengine.api.DesktopEngineProvider.api.isDesktopMode(android.net.Uri.parse(url).host ?: "") } catch(e: Exception) { false }
+                    val isDesktop = try {
+                        val host = android.net.Uri.parse(url).host ?: ""
+                        com.swift.browser.desktopengine.api.DesktopEngineProvider.api.getMode(tabId, host) == com.swift.browser.desktopengine.api.DesktopMode.DESKTOP
+                    } catch(e: Exception) { false }
                     callbackEngine.onPageCommitVisible(
                         context = context,
                         view = view,

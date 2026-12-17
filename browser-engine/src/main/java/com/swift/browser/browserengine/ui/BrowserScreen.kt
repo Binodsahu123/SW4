@@ -2144,7 +2144,10 @@ fun BrowserScreen(
                                                 },
                                                 onClick = { android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     launchMenuAction {
-                                                        DesktopEngineProvider.api.toggleForSite(activeTab.id, currentWebUrl, context, activeWebView)
+                                                        val targetWv = activeWebView?.takeIf { !it.isDestroyed }
+                                                            ?: (viewModel.tabEngine.getWebView(activeTab.id) as? BrowserWebView)?.takeIf { !it.isDestroyed }
+                                                        val targetUrl = targetWv?.url?.takeIf { it.isNotBlank() } ?: currentWebUrl
+                                                        DesktopEngineProvider.api.toggleForSite(activeTab.id, targetUrl, context, targetWv)
                                                     }
                                                 } }
                                             )

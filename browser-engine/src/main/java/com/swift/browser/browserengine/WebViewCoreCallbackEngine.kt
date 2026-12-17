@@ -86,7 +86,8 @@ class WebViewCoreCallbackEngine {
             if (url != null && view != null && !url.startsWith("swift://") && !url.startsWith("about:") && !url.startsWith("file://")) {
                 val host = Uri.parse(url).host
                 if (!host.isNullOrEmpty()) {
-                    val isDesktop = com.swift.browser.desktopengine.api.DesktopEngineProvider.api.isDesktopMode(host)
+                    val isDesktop = com.swift.browser.desktopengine.api.DesktopEngineProvider.api.getMode(tabId, host) == com.swift.browser.desktopengine.api.DesktopMode.DESKTOP
+                    com.swift.browser.desktopengine.api.DesktopEngineProvider.api.configureWebViewSettings(view, isDesktop)
                     com.swift.browser.desktopengine.webview.WebViewDesktopBridge.onNavigationStarted(tabId, url, view)
 
                     SwiftDeveloperEngine.desktopConnectionState.value = DesktopConnectionState(
@@ -151,6 +152,8 @@ class WebViewCoreCallbackEngine {
                 extensionSetup(view, tabId)
                 injectContentScripts(view, url, "document_start")
 
+                com.swift.browser.desktopengine.api.DesktopEngineProvider.api.configureWebViewSettings(view, isDesktopMode)
+                com.swift.browser.desktopengine.api.DesktopEngineProvider.api.injectDesktopRuntimeEnvironment(view, isDesktopMode)
                 SwiftCompatibilityEngine.injectCompatibilityLayer(view, url, context, isDesktopMode)
 
                 com.swift.browser.notificationengine.api.NotificationEngineProvider.api.getJavascriptPolyfill(context, url) { polyfill ->
@@ -198,6 +201,12 @@ class WebViewCoreCallbackEngine {
 
             if (url != null) {
                 if (view != null) {
+                    if (!url.startsWith("swift://") && !url.startsWith("about:") && !url.startsWith("file://")) {
+                        val pageHost = try { Uri.parse(url).host.orEmpty() } catch (_: Exception) { "" }
+                        val isDesktop = com.swift.browser.desktopengine.api.DesktopEngineProvider.api.getMode(tabId, pageHost) == com.swift.browser.desktopengine.api.DesktopMode.DESKTOP
+                        com.swift.browser.desktopengine.api.DesktopEngineProvider.api.configureWebViewSettings(view, isDesktop)
+                        com.swift.browser.desktopengine.api.DesktopEngineProvider.api.injectDesktopRuntimeEnvironment(view, isDesktop)
+                    }
                     com.swift.browser.desktopengine.webview.WebViewDesktopBridge.onPageFinished(tabId, url, view)
                 }
                 val host = try { Uri.parse(url).host } catch (e: Exception) { null }
