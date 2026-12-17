@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build SwiftBrowser Release APK
@@ -86,6 +89,23 @@ jobs:
 
       - name: Build Release APK
         run: ./gradlew assembleRelease --stacktrace
+
+      - name: Verify APK Signature & Package
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          echo "Found APK: $APK_FILE"
+          ls -lh "$APK_FILE"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK_FILE"
+          cp "$APK_FILE" SwiftBrowser-release.apk
+
+      - name: Publish Direct APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create latest-apk SwiftBrowser-release.apk \
+            --title "SwiftBrowser Latest Release APK" \
+            --notes "Direct APK build for commit ${{ github.sha }}" \
+            || gh release upload latest-apk SwiftBrowser-release.apk --clobber
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
