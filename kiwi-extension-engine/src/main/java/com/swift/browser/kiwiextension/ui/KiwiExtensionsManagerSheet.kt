@@ -61,7 +61,7 @@ fun KiwiExtensionsManagerSheet(
                 withContext(Dispatchers.Main) {
                     res.onSuccess { entry ->
                         Toast.makeText(context, "Installed: ${entry.name}", Toast.LENGTH_SHORT).show()
-                        webViewRef?.evaluateJavascript("window.__kiwiRefreshExtensions && window.__kiwiRefreshExtensions();", null)
+                        webViewRef?.evaluateJavascript("window.__kiwiNotifyUpdated && window.__kiwiNotifyUpdated();", null)
                     }.onFailure { err ->
                         Toast.makeText(context, "Install failed: ${err.message}", Toast.LENGTH_LONG).show()
                     }
@@ -83,7 +83,7 @@ fun KiwiExtensionsManagerSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(state.installedExtensions.size, state.enabledExtensions.size) {
-        webViewRef?.evaluateJavascript("window.__kiwiRefreshExtensions && window.__kiwiRefreshExtensions();", null)
+        webViewRef?.evaluateJavascript("window.__kiwiNotifyUpdated && window.__kiwiNotifyUpdated();", null)
     }
 
     ModalBottomSheet(

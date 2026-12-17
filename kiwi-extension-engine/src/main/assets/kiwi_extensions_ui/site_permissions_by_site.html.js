@@ -1,0 +1,5 @@
+export function getTemplate() {
+  const t = document.createElement("template");
+  t.innerHTML = "<style include=\"cr-shared-style cr-icons shared-style\">\n  #container {\n    box-sizing: border-box;\n  }\n\n  .cr-title-text {\n    margin-inline-start: 16px;\n  }\n\n  #site-groups {\n    margin: 0 var(--cr-section-padding);\n  }\n</style>\n<div class=\"page-container\" id=\"container\">\n  <div class=\"page-content\">\n    <div class=\"page-header\">\n      <cr-icon-button class=\"icon-arrow-back no-overlap\" id=\"closeButton\"\n          on-click=\"onCloseButtonClick_\">\n      </cr-icon-button>\n      <span class=\"cr-title-text\">$i18n{sitePermissionsAllSitesPageTitle}</span>\n    </div>\n    <div id=\"site-groups\">\n      <template is=\"dom-repeat\" items=\"[[siteGroups_]]\">\n        <site-permissions-site-group data=\"[[item]]\" delegate=\"[[delegate]]\"\n            list-index=\"[[index]]\">\n        </site-permissions-site-group>\n      </template>\n    </div>\n  </div>\n</div>\n";
+  return t.content.cloneNode(true);
+}

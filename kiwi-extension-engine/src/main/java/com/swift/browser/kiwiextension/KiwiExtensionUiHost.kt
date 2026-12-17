@@ -49,7 +49,7 @@ class KiwiExtensionUiHost(
                 val urlStr = uri.toString()
 
                 if (urlStr.startsWith("chrome://resources/")) {
-                    return serveChromeResourceShim(urlStr)
+                    return KiwiChromeResourcesShim.serveChromeResource(urlStr)
                 }
 
                 val host = uri.host.orEmpty()
@@ -68,7 +68,7 @@ class KiwiExtensionUiHost(
                         return WebResourceResponse(
                             "application/javascript",
                             "UTF-8",
-                            ByteArrayInputStream(buildKiwiWebUiRuntimeJs().toByteArray(Charsets.UTF_8))
+                            ByteArrayInputStream(KiwiChromeResourcesShim.buildChromeApiBridgeJs().toByteArray(Charsets.UTF_8))
                         )
                     }
                     return assetLoader.shouldInterceptRequest(uri)
@@ -157,8 +157,10 @@ class KiwiExtensionUiHost(
             .replace("\$i18n{title}", "Extensions")
             .replace("<base href=\"chrome://extensions\">", "<base href=\"https://kiwi-extensions.local/ui/kiwi_extensions_ui/\">")
             .replace("chrome://resources/css/md_colors.css", "https://kiwi-extensions.local/ui/kiwi_extensions_ui/md_colors.css")
-            .replace("<script type=\"module\" src=\"extensions.js\"></script>", "<script src=\"kiwi_bridge.js\"></script>")
-            .replace("</body>", "<script src=\"kiwi_bridge.js\"></script></body>")
+            .replace(
+                "<script type=\"module\" src=\"extensions.js\"></script>",
+                "<script src=\"kiwi_bridge.js\"></script>\n  <script type=\"module\" src=\"extensions.js\"></script>"
+            )
 
         return WebResourceResponse("text/html", "UTF-8", ByteArrayInputStream(patched.toByteArray(Charsets.UTF_8)))
     }

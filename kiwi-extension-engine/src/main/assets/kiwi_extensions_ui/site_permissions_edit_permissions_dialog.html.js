@@ -1,0 +1,5 @@
+export function getTemplate() {
+  const t = document.createElement("template");
+  t.innerHTML = "<style include=\"cr-shared-style\">\n  cr-radio-group {\n    width: 100%;\n  }\n</style>\n<cr-dialog id=\"dialog\" show-on-attach>\n  <div slot=\"title\">[[computeDialogTitle_(site)]]</div>\n  <div slot=\"body\">\n    <cr-radio-group selected=\"{{siteSet_}}\">\n      <cr-radio-button\n          name=\"[[userSiteSetEnum_.PERMITTED]]\"\n          label=\"[[getPermittedSiteLabel_(site)]]\">\n      </cr-radio-button>\n      <cr-radio-button\n          name=\"[[userSiteSetEnum_.RESTRICTED]]\"\n          label=\"[[getRestrictedSiteLabel_(site)]]\">\n      </cr-radio-button>\n    </cr-radio-group>\n  </div>\n  <div slot=\"button-container\">\n    <cr-button class=\"cancel-button\" on-click=\"onCancelClick_\">\n      $i18n{cancel}\n    </cr-button>\n    <cr-button class=\"action-button\" id=\"submit\" on-click=\"onSubmitClick_\">\n      $i18n{save}\n    </cr-button>\n  </div>\n</cr-dialog>\n";
+  return t.content.cloneNode(true);
+}
