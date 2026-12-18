@@ -47,7 +47,7 @@ object KiwiChromeResourcesShim {
 
     private fun buildCss(path: String): String = when {
         path.endsWith("md_colors.css") -> ":root { --md-background-color: #ffffff; --md-toolbar-color: #ffffff; --md-toolbar-height: 56px; --cr-primary-text-color: #202124; --cr-secondary-text-color: #5f6368; --google-blue-600: #1a73e8; --cr-card-background-color: #ffffff; }"
-        else -> "html, body { font-family: system-ui, -apple-system, Roboto, sans-serif; margin: 0; background: #f8f9fa; color: #202124; height: 100%; overflow: auto; }"
+        else -> "html, body { font-family: system-ui, -apple-system, Roboto, sans-serif; margin: 0; background: #f8f9fa; color: #202124; height: 100%; overflow: auto; } [hidden] { display: none !important; }"
     }
 
     private const val POLYMER_SHIM = """
@@ -135,6 +135,9 @@ export class PolymerElement extends HTMLElement {
       this.__initialized = true;
       const tpl = this.constructor.template;
       const root = this.attachShadow({ mode: 'open' });
+      const hiddenStyle = document.createElement('style');
+      hiddenStyle.textContent = '[hidden], :host([hidden]) { display: none !important; }';
+      root.appendChild(hiddenStyle);
       if (tpl && tpl.content) {
         root.appendChild(tpl.content.cloneNode(true));
       } else {
@@ -439,12 +442,23 @@ export class CrCheckboxElement extends PolymerElement {
   }
 }
 export class CrDialogElement extends PolymerElement {
-  showModal() { this.style.display = 'block'; }
-  close() { this.style.display = 'none'; }
+  static get template() {
+    return html`<style>:host{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:100;align-items:center;justify-content:center;padding:16px;}:host([open]){display:flex;}</style><div style="background:#fff;border-radius:12px;padding:16px;max-width:480px;width:100%;box-shadow:0 8px 24px rgba(0,0,0,0.2);"><slot name="title"></slot><slot name="body"></slot><slot name="button-container"></slot><slot></slot></div>`;
+  }
+  showModal() { this.setAttribute('open', ''); this.style.display = 'flex'; }
+  close() { this.removeAttribute('open'); this.style.display = 'none'; }
   cancel() { this.close(); }
-  get open() { return this.style.display !== 'none'; }
+  get open() { return this.hasAttribute('open'); }
 }
-export class CrDrawerElement extends PolymerElement { openDrawer() {} close() {} toggle() {} }
+export class CrDrawerElement extends PolymerElement {
+  static get template() {
+    return html`<style>:host{display:none;position:fixed;top:0;left:0;bottom:0;width:260px;background:#fff;z-index:90;box-shadow:2px 0 12px rgba(0,0,0,0.2);padding:12px;}:host([open]){display:block;}</style><slot name="body"></slot><slot></slot>`;
+  }
+  openDrawer() { this.setAttribute('open', ''); this.style.display = 'block'; }
+  close() { this.removeAttribute('open'); this.style.display = 'none'; }
+  toggle() { if (this.open) this.close(); else this.openDrawer(); }
+  get open() { return this.hasAttribute('open'); }
+}
 export class CrInputElement extends PolymerElement {
   static get properties() { return { value: { type: String, value: '' } }; }
   focusInput() {}
