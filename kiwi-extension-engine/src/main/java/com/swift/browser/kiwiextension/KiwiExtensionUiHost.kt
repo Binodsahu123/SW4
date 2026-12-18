@@ -33,6 +33,16 @@ class KiwiExtensionUiHost(
             if (path.startsWith("/resources/")) {
                 return KiwiChromeResourcesShim.handleResource(path)
             }
+            if (path == "/tools/typescript/definitions/chrome_event.js") {
+                return WebResourceResponse(
+                    "application/javascript",
+                    "utf-8",
+                    200,
+                    "OK",
+                    corsHeaders,
+                    ByteArrayInputStream("export class ChromeEvent {}\n".toByteArray())
+                )
+            }
             if (path.startsWith("/ui/kiwi_extensions_ui/")) {
                 val assetRel = path.removePrefix("/ui/")
                 return serveAsset(assetRel)

@@ -1,11 +1,3 @@
 export class ActivityGroup {}
 export class ActivityLogHistoryItemElement extends HTMLElement {}
-customElements.define("activity-log-history-item", ActivityLogHistoryItemElement);
-
-export const ActivityGroup = {};
-
-export const ActivityLogHistoryItemElement = {};
-
-export const ActivityGroup = {};
-
-export const ActivityLogHistoryItemElement = {};
+if (!customElements.get("activity-log-history-item")) customElements.define("activity-log-history-item", ActivityLogHistoryItemElement);

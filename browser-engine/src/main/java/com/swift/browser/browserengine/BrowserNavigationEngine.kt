@@ -114,7 +114,7 @@ class BrowserNavigationEngine(private val stateEngine: BrowserStateEngine) {
                 }
             }
 
-            if (!SwiftSecurityEngine.isUrlSafe(finalUrl) && !finalUrl.startsWith("swift://") && !finalUrl.startsWith("about:")) {
+            if (!SwiftSecurityEngine.isUrlSafe(finalUrl) && !finalUrl.startsWith("swift://") && !finalUrl.startsWith("kiwi://") && !finalUrl.startsWith("about:")) {
                 webView.post {
                     ErrorPageEngine.loadErrorPage(webView, "security", finalUrl)
                 }
@@ -122,13 +122,14 @@ class BrowserNavigationEngine(private val stateEngine: BrowserStateEngine) {
             }
 
             Log.d(TAG, "NAV_LOAD tabId=${request.tabId} source=${request.source} finalUrl=$finalUrl")
-            if (finalUrl.equals("chrome://extensions", ignoreCase = true) ||
+            if (finalUrl.equals("kiwi://extensions", ignoreCase = true) ||
+                finalUrl.equals("kiwi://extensions/", ignoreCase = true) ||
+                finalUrl.equals("chrome://extensions", ignoreCase = true) ||
                 finalUrl.equals("chrome://extensions/", ignoreCase = true) ||
                 finalUrl.equals("swift://extensions", ignoreCase = true)
             ) {
                 webView.post {
-                    val context = webView.context.applicationContext
-                    com.swift.browser.extensionengine.ExtensionEngineApi.getInstance(context).openManagerUi()
+                    webView.loadUrl(com.swift.browser.kiwiextension.KiwiExtensionUiHost.MANAGER_URL)
                 }
                 return
             }
@@ -213,7 +214,7 @@ class BrowserNavigationEngine(private val stateEngine: BrowserStateEngine) {
         fun cleanUrlStatic(input: String): String {
             val trimmed = input.trim()
             if (trimmed.isEmpty()) return "about:blank"
-            if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("file://") || trimmed.startsWith("content://") || trimmed.startsWith("about:") || trimmed.startsWith("swift://") || trimmed.startsWith("chrome://") || trimmed.startsWith("chrome-extension://") || trimmed.startsWith("swift-extension://")) {
+            if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("file://") || trimmed.startsWith("content://") || trimmed.startsWith("about:") || trimmed.startsWith("swift://") || trimmed.startsWith("kiwi://") || trimmed.startsWith("chrome://") || trimmed.startsWith("chrome-extension://") || trimmed.startsWith("swift-extension://")) {
                 return trimmed
             }
             if (trimmed.contains(".") && !trimmed.contains(" ")) {

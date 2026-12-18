@@ -243,6 +243,10 @@ class BrowserWebViewController(
                 webRtcBridgeInstance,
                 com.swift.browser.browserengine.webrtc.WebRtcRuntimeManager.INTERFACE_NAME
             )
+            addJavascriptInterface(
+                com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context).uiHost,
+                "KiwiDevPrivateBridge"
+            )
 
             // Initialize Extension Bridge & Content Script Hooks
             try {
