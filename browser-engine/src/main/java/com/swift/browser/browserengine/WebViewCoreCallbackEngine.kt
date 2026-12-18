@@ -112,6 +112,8 @@ class WebViewCoreCallbackEngine {
                 }
             } else if (url == "swift://newtab" || url == "swift://newtab-incognito") {
                 url
+            } else if (url?.startsWith("https://kiwi-extensions.local/") == true) {
+                "kiwi://extensions"
             } else {
                 url ?: (if (currentUrl.isNotEmpty()) currentUrl else if (isTabIncognito) "swift://newtab-incognito" else "swift://newtab")
             }

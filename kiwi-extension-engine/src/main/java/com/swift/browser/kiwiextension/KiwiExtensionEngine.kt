@@ -162,7 +162,12 @@ class KiwiExtensionEngine(private val context: Context) {
             }.fold(
                 onSuccess = { bytes ->
                     val name = fileUri.lastPathSegment ?: "archive"
-                    val res = if (name.lowercase().endsWith(".crx")) {
+                    val isCrxMagic = bytes.size >= 4 &&
+                        bytes[0] == 'C'.code.toByte() &&
+                        bytes[1] == 'r'.code.toByte() &&
+                        bytes[2] == '2'.code.toByte() &&
+                        bytes[3] == '4'.code.toByte()
+                    val res = if (isCrxMagic || name.lowercase().endsWith(".crx")) {
                         installer.inspectCrx(bytes, name)
                     } else {
                         installer.inspectZip(bytes, name)

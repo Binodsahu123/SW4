@@ -63,6 +63,14 @@ fun KiwiExtensionsManagerSheet(
         if (uri != null) engine.installZipFromUri(uri)
     }
 
+    val webViewRef = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<WebView?>(null) }
+
+    LaunchedEffect(uiState.extensions.size) {
+        if (uiState.isManagerOpen) {
+            webViewRef.value?.reload()
+        }
+    }
+
     LaunchedEffect(Unit) {
         engine.unpackedPickerRequests.collect {
             archiveLauncher.launch(arrayOf("application/zip", "application/x-chrome-extension", "application/octet-stream", "*/*"))
@@ -81,6 +89,7 @@ fun KiwiExtensionsManagerSheet(
                     .fillMaxHeight(0.95f),
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        webViewRef.value = this
                         layoutParams = android.view.ViewGroup.LayoutParams(
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -167,6 +176,7 @@ fun KiwiExtensionsManagerSheet(
                     .fillMaxHeight(0.75f),
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        webViewRef.value = this
                         layoutParams = android.view.ViewGroup.LayoutParams(
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT
