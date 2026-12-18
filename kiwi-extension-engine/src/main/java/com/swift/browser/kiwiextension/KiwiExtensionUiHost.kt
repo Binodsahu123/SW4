@@ -75,7 +75,7 @@ class KiwiExtensionUiHost(
                     .replace("class=\"loading ", "class=\"")
                     .replace("<base href=\"chrome://extensions\">", "<base href=\"$VIRTUAL_ORIGIN/ui/kiwi_extensions_ui/\">")
                     .replace("chrome://resources/", "$VIRTUAL_ORIGIN/resources/")
-                    .replace("<head>", "<head>\n<script>${buildDeveloperPrivateBridgeScript()}</script>")
+                    .replace("<head>", "<head>\n<style>html, body { height: auto !important; min-height: 100vh !important; overflow: auto !important; display: block !important; background: #f8f9fa !important; } extensions-manager { display: flex !important; flex-direction: column !important; min-height: 100vh !important; height: auto !important; width: 100% !important; }</style>\n<script>${buildDeveloperPrivateBridgeScript()}</script>")
                 return WebResourceResponse("text/html", "utf-8", 200, "OK", corsHeaders, ByteArrayInputStream(patched.toByteArray()))
             }
             val bytes = context.assets.open(assetPath).use { it.readBytes() }

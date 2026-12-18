@@ -65,7 +65,7 @@ fun KiwiExtensionsManagerSheet(
 
     LaunchedEffect(Unit) {
         engine.unpackedPickerRequests.collect {
-            unpackedLauncher.launch(null)
+            archiveLauncher.launch(arrayOf("application/zip", "application/x-chrome-extension", "application/octet-stream", "*/*"))
         }
     }
 
@@ -81,6 +81,10 @@ fun KiwiExtensionsManagerSheet(
                     .fillMaxHeight(0.95f),
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                        )
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = true
@@ -163,6 +167,10 @@ fun KiwiExtensionsManagerSheet(
                     .fillMaxHeight(0.75f),
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                        )
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         webViewClient = object : WebViewClient() {

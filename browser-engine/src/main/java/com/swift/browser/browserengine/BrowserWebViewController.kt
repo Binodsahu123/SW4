@@ -386,8 +386,7 @@ class BrowserWebViewController(
                 ) {
                     com.swift.browser.kiwiextension.KiwiExtensionEngineProvider.getInstance(context)
                         .promptCrxOrZipUrlInstall(url)
-                }
-                if (com.swift.browser.extensionengine.ExtensionWebStoreManager.isDirectCrxDownloadUrl(
+                } else if (com.swift.browser.extensionengine.ExtensionWebStoreManager.isDirectCrxDownloadUrl(
                         url = url,
                         mimeType = mimetype,
                         contentDisposition = contentDisposition
