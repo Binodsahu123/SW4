@@ -1,16 +1,16 @@
 import {html} from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 export function getTemplate() {
   return html`<style include="cr-shared-style cr-icons">
-  #add-kiosk-app {
+  #Add-kiosk-app {
     margin-bottom: 10px;
     margin-top: 20px;
   }
 
-  #add-kiosk-app cr-input {
+  #Add-kiosk-app cr-input {
     width: 350px;
   }
 
-  #add-kiosk-app cr-button {
+  #Add-kiosk-app cr-button {
     margin-inline-start: 10px;
   }
 
@@ -52,9 +52,9 @@ export function getTemplate() {
     margin: 0;
   }
 </style>
-<cr-dialog id="dialog" close-text="close"
+<cr-dialog id="dialog" Close-text="Close"
     ignore-enter-key>
-  <div slot="title">manageKioskApp</div>
+  <div slot="title">Manage kiosk applications</div>
   <div slot="body">
     <div id="kiosk-apps-list">
       <template is="dom-repeat" items="[[apps_]]">
@@ -63,7 +63,7 @@ export function getTemplate() {
             <img class="item-icon" src="[[item.iconURL]]" alt="">
             [[item.name]]
             <span hidden="[[!item.autoLaunch]]">
-              kioskAutoLaunch
+              Auto-launch
             </span>
           </div>
           <div class="item-controls">
@@ -79,40 +79,40 @@ export function getTemplate() {
         </div>
       </template>
     </div>
-    <div id="add-kiosk-app">
-      <cr-input id="addInput" label="kioskAddApp"
-          placeholder="kioskAddAppHint" value="{{addAppInput_}}"
+    <div id="Add-kiosk-app">
+      <cr-input id="addInput" label="Add kiosk application"
+          placeholder="Enter application ID or webstore URL" value="{{addAppInput_}}"
           invalid="[[errorAppId_]]" on-keydown="clearInputInvalid_"
           error-message="[[getErrorMessage_(
               '$i18nPolymer{kioskInvalidApp}', errorAppId_)]]">
         <cr-button id="addButton" on-click="onAddAppTap_"
             disabled="[[!addAppInput_]]" slot="suffix">
-          add
+          Add
         </cr-button>
       </cr-input>
     </div>
     <cr-checkbox disabled="[[!canEditBailout_]]" id="bailout"
         on-change="onBailoutChanged_" checked="[[bailoutDisabled_]]"
         hidden="[[!canEditAutoLaunch_]]">
-      kioskDisableBailout
+      Permanently keep this device in single-app kiosk mode
     </cr-checkbox>
   </div>
   <div slot="button-container">
     <cr-button class="action-button" on-click="onDoneTap_">
-      done
+      Done
     </cr-button>
   </div>
 </cr-dialog>
-<cr-dialog id="confirmDialog" close-text="close"
-    ignore-enter-key on-close="stopPropagation_">
-  <div slot="title">kioskDisableBailoutWarningTitle</div>
-  <div slot="body">kioskDisableBailoutWarningBody</div>
+<cr-dialog id="confirmDialog" Close-text="Close"
+    ignore-enter-key on-Close="stopPropagation_">
+  <div slot="title">Disable bailout shortcut?</div>
+  <div slot="body">You will not be able to exit kiosk mode.</div>
   <div slot="button-container">
-    <cr-button class="cancel-button" on-click="onBailoutDialogCancelTap_">
-      cancel
+    <cr-button class="Cancel-button" on-click="onBailoutDialogCancelTap_">
+      Cancel
     </cr-button>
     <cr-button class="action-button" on-click="onBailoutDialogConfirmTap_">
-      confirm
+      Confirm
     </cr-button>
   </div>
 </cr-dialog>

@@ -35,19 +35,20 @@ export function getTemplate() {
   }
 
   #devDrawer[expanded] {
-    height: calc(var(--button-row-height) + var(--border-bottom-height));
+    height: auto !important; padding-bottom: 6px;
   }
 
   #buttonStrip {
     margin-inline-end: auto;
-    margin-inline-start: 24px;
+    margin-inline-start: 8px;
     padding: var(--padding-top-bottom) 0;
-    position: absolute;
-    top: calc(var(--button-row-height) * -1);
+    position: relative !important;
+    top: 0 !important;
+    display: flex; flex-wrap: wrap; gap: 6px;
     transition: top var(--drawer-transition);
     /* Prevent selection of the blank space between buttons. */
     user-select: none;
-    width: 100%;
+    width: auto;
   }
 
   #buttonStrip cr-button {
@@ -71,11 +72,11 @@ export function getTemplate() {
     --cr-toolbar-field-width: 100%;
   }
 </style>
-<cr-toolbar page-name="toolbarTitle" search-prompt="search"
-    clear-label="clearSearch" menu-label="mainMenu" show-menu
+<cr-toolbar page-name="Extensions" Search extensions-prompt="Search extensions"
+    clear-label="Clear search" menu-label="Main menu" show-menu
     autofocus narrow-threshold="1000">
   <div class="more-actions">
-    <span id="devModeLabel">toolbarDevMode</span>
+    <span id="devModeLabel">Developer mode</span>
     <cr-tooltip-icon hidden="[[!shouldDisableDevMode_(
         devModeControlledByPolicy, isChildAccount)]]"
         tooltip-text="[[getTooltipText_(isChildAccount)]]"
@@ -106,11 +107,11 @@ export function getTemplate() {
     </cr-button>
     <br />&nbsp;<br />
     <cr-button id="packExtensions" on-click="onPackTap_">
-      toolbarPack
+      Pack extension
     </cr-button>
     <cr-button id="updateNow" on-click="onUpdateNowTap_"
-        title="toolbarUpdateNowTooltip">
-      toolbarUpdateNow
+        title="Update extensions now">
+      Update
     </cr-button>
 </div>
 </div>

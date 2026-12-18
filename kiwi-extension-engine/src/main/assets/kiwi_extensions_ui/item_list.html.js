@@ -3,7 +3,7 @@ export function getTemplate() {
   return html`<style include="shared-style">
   .items-container,
   #content-wrapper {
-    --extensions-card-width: 400px;
+    --extensions-card-width: min(400px, calc(100vw - 24px));
   }
 
   #container {
@@ -14,14 +14,15 @@ export function getTemplate() {
 
   #content-wrapper {
 //    min-width: var(--extensions-card-width);
-    padding: 24px 60px 64px;
+    padding: 16px 12px 48px;
   }
 
   .empty-list-message {
     color: #6e6e6e;
-    font-size: 123%;  /* Should be 16px when 100% is 13px. */
+    font-size: 15px;
     font-weight: 500;
-    margin-top: 80px;
+    margin-top: 32px;
+    padding: 0 16px;
     text-align: center;
   }
 
@@ -93,7 +94,7 @@ export function getTemplate() {
     <div id="no-search-results" class="empty-list-message"
         hidden$="[[!shouldShowEmptySearchMessage_(
             shownAppsCount_, shownExtensionsCount_, apps, extensions)]]">
-      <span>noSearchResults</span>
+      <span>No search results found</span>
     </div>
     <div class="items-container" hidden="[[!shownExtensionsCount_]]">
       <!-- Render only a few items first, to improve initial render time,
@@ -111,7 +112,7 @@ export function getTemplate() {
     <div hidden="[[!shownAppsCount_]]">
       <!-- app-title needs to left-align with the grid content below, and
            the easiest way to achieve this is to make it a grid as well. -->
-      <h2 id="app-title" class="items-container">appsTitle</h2>
+      <h2 id="app-title" class="items-container">Chrome Apps</h2>
       <div class="items-container">
         <template is="dom-repeat" items="[[apps]]" initial-count="3"
             filter="[[computedFilter_]]"

@@ -15,38 +15,38 @@ export function getTemplate() {
     margin-bottom: 2px;
   }
 </style>
-<cr-dialog id="dialog" close-text="close">
-  <div slot="title">packDialogTitle</div>
+<cr-dialog id="dialog" Close-text="Close">
+  <div slot="title">Pack extension</div>
   <div slot="body">
-    <div>packDialogContent</div>
-    <cr-input id="rootDir" label="packDialogExtensionRoot"
+    <div>Enter the root directory of the extension to pack.</div>
+    <cr-input id="rootDir" label="Extension root directory"
         value="{{packDirectory_}}" autofocus>
       <cr-button id="rootDirBrowse" on-click="onRootBrowse_"
           slot="suffix">
-        packDialogBrowse
+        Browse
       </cr-button>
     </cr-input>
-    <cr-input id="keyFile" label="packDialogKeyFile"
+    <cr-input id="keyFile" label="Private key file (optional)"
         value="{{keyFile_}}">
       <cr-button id="keyFileBrowse" on-click="onKeyBrowse_"
           slot="suffix">
-        packDialogBrowse
+        Browse
       </cr-button>
     </cr-input>
   </div>
   <div slot="button-container">
-    <cr-button class="cancel-button" on-click="onCancelTap_">
-      cancel
+    <cr-button class="Cancel-button" on-click="onCancelTap_">
+      Cancel
     </cr-button>
     <cr-button class="action-button" on-click="onConfirmTap_"
         disabled="[[!packDirectory_]]">
-      packDialogConfirm
+      Pack extension
     </cr-button>
   </div>
 </cr-dialog>
 <template is="dom-if" if="[[lastResponse_]]" restamp>
   <extensions-pack-dialog-alert model="[[lastResponse_]]"
-      on-close="onAlertClose_">
+      on-Close="onAlertClose_">
   </extensions-pack-dialog-alert>
 </template>
 `;

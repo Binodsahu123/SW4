@@ -160,14 +160,14 @@ export function getTemplate() {
         <template is="dom-if" if="[[showReloadButton_(data.state)]]">
           <cr-button id="terminated-reload-button" class="action-button"
               on-click="onReloadTap_">
-            itemReload
+            Reload
           </cr-button>
         </template>
         <cr-tooltip-icon id="parentDisabledPermissionsToolTip"
             hidden$="[[!data.disableReasons.parentDisabledPermissions]]"
-            tooltip-text="parentDisabledPermissions"
+            tooltip-text="Permissions managed by parent"
             icon-class="cr20:kite"
-            icon-aria-label="parentDisabledPermissions">
+            icon-aria-label="Permissions managed by parent">
         </cr-tooltip-icon>
         <cr-toggle id="enableToggle"
             aria-label$="[[appOrExtension(
@@ -194,7 +194,7 @@ export function getTemplate() {
         <template is="dom-if" if="[[!showReloadButton_(data.state)]]">
           <cr-button id="warnings-reload-button" class="action-button"
               on-click="onReloadTap_">
-            itemReload
+            Reload
           </cr-button>
         </template>
       </div>
@@ -202,9 +202,9 @@ export function getTemplate() {
           hidden$="[[!data.disableReasons.suspiciousInstall]]">
         <iron-icon class="warning-icon" icon="cr:warning"></iron-icon>
         <span>
-          itemSuspiciousInstall
-          <a target="_blank" href="suspiciousInstallHelpUrl">
-            learnMore
+          This extension is not listed in the Chrome Web Store.
+          <a target="_blank" href="https://support.google.com/chrome?p=ui_remove_non_cws_extensions">
+            Learn more
           </a>
         </span>
       </div>
@@ -212,10 +212,10 @@ export function getTemplate() {
           id="corrupted-warning"
           hidden$="[[!showRepairButton_(data.disableReasons.corruptInstall)]]">
         <iron-icon class="warning-icon" icon="cr:warning"></iron-icon>
-        <span>itemCorruptInstall</span>
+        <span>This extension may have been corrupted.</span>
         <cr-button id="repair-button" class="action-button"
             on-click="onRepairTap_">
-          itemRepair
+          Repair
         </cr-button>
       </div>
       <div class="cr-row continuation warning" id="blacklisted-warning"
@@ -226,7 +226,7 @@ export function getTemplate() {
       <div class="cr-row continuation warning" id="update-required-warning"
           hidden$="[[!data.disableReasons.updateRequired]]">
         <iron-icon class="warning-icon" icon="cr:warning"></iron-icon>
-        <span>updateRequiredByPolicy</span>
+        <span>An update is required by your administrator</span>
       </div>
     </div>
     <div id="allowlist-warning" class="cr-row continuation"
@@ -235,15 +235,15 @@ export function getTemplate() {
           icon="extensions-icons:safebrowsing_warning">
       </iron-icon>
       <span class="cr-secondary-text">
-        itemAllowlistWarning
-        <a href="enhancedSafeBrowsingWarningHelpUrl" target="_blank">
-          learnMore
+        This extension is not in the Enhanced Safe Browsing allowlist.
+        <a href="https://support.google.com/chrome?p=safe_browsing" target="_blank">
+          Learn more
         </a>
       </span>
     </div>
     <div class="section">
       <div class="section-title" role="heading" aria-level="2">
-        itemDescriptionLabel
+        Description
       </div>
       <div class="section-content" id="description">
         [[getDescription_(data.description, '$i18nPolymer{noDescription}')]]
@@ -251,13 +251,13 @@ export function getTemplate() {
     </div>
     <div class="section hr">
       <div class="section-title" role="heading" aria-level="2">
-        itemVersion
+        Version
       </div>
       <div class="section-content">[[data.version]]</div>
     </div>
     <div class="section hr">
       <div class="section-title" role="heading" aria-level="2">
-        itemSize
+        Size
       </div>
       <div class="section-content" id="size">
         <span>[[size_]]</span>
@@ -267,19 +267,19 @@ export function getTemplate() {
     </div>
     <div class="section hr" id="id-section" hidden$="[[!inDevMode]]">
       <div class="section-title" role="heading" aria-level="2">
-        itemIdHeading
+        ID:
       </div>
       <div class="section-content">[[data.id]]</div>
     </div>
     <template is="dom-if" if="[[inDevMode]]">
       <div class="section hr" id="inspectable-views">
         <div class="section-title" role="heading" aria-level="2">
-          itemInspectViews
+          Inspect views
         </div>
         <div class="section-content">
           <ul id="inspect-views">
             <li hidden="[[data.views.length]]">
-              noActiveViews
+              No active views
             </li>
             <template is="dom-repeat" items="[[sortedViews_]]">
               <li>
@@ -295,7 +295,7 @@ export function getTemplate() {
     </template>
     <div class="section hr">
       <div class="section-title" role="heading" aria-level="2">
-        itemPermissions
+        Permissions
       </div>
       <div class="section-content">
         <span id="no-permissions" hidden$="[[hasPermissions_(data.*)]]">
@@ -316,7 +316,7 @@ export function getTemplate() {
           </template>
           <li hidden$="[[showSiteAccessSection_(data.*,
               enableEnhancedSiteControls)]]">
-            itemSiteAccessEmpty
+            No sites added
           </li>
         </ul>
       </div>
@@ -326,12 +326,12 @@ export function getTemplate() {
       <div class="section hr">
         <div class="section-title" role="heading" aria-level="2"
             hidden$="[[enableEnhancedSiteControls]]">
-          itemSiteAccess
+          Site access
         </div>
         <div class="section-content">
           <span id="no-site-access"
               hidden$="[[showSiteAccessContent_(data.*)]]">
-            itemSiteAccessEmpty
+            No sites added
           </span>
           <template is="dom-if"
               if="[[showFreeformRuntimeHostPermissions_(data.*)]]">
@@ -358,7 +358,7 @@ export function getTemplate() {
         if="[[hasDependentExtensions_(data.dependentExtensions.splices)]]">
       <div class="section hr">
         <div class="section-title" role="heading" aria-level="2">
-          itemDependencies
+          Dependencies
         </div>
         <div class="section-content">
           <ul id="dependent-extensions-list">
@@ -381,8 +381,8 @@ export function getTemplate() {
               class="hr"
               on-change="onAllowIncognitoChange_">
             <div>
-              <div>itemAllowIncognito</div>
-<!--              <div class="section-content">incognitoInfoWarning</div> -->
+              <div>Allow in Incognito</div>
+<!--              <div class="section-content">Warning: Extensions in Incognito mode may record your browsing history.</div> -->
             </div>
           </extensions-toggle-row>
         </template>
@@ -391,7 +391,7 @@ export function getTemplate() {
               checked="[[data.fileAccess.isActive]]"
               class="hr"
               on-change="onAllowOnFileUrlsChange_">
-            <span>itemAllowOnFileUrls</span>
+            <span>Allow access to file URLs</span>
           </extensions-toggle-row>
         </template>
         <template is="dom-if" if="[[data.errorCollection.isEnabled]]">
@@ -399,7 +399,7 @@ export function getTemplate() {
             checked="[[data.errorCollection.isActive]]"
             class="hr"
             on-change="onCollectErrorsChange_">
-            <span>itemCollectErrors</span>
+            <span>Collect errors</span>
           </extensions-toggle-row>
         </template>
       </div>
@@ -407,29 +407,29 @@ export function getTemplate() {
     <cr-link-row class="hr" id="extensionsOptions"
         disabled="[[!isEnabled_(data.state)]]"
         hidden="[[!shouldShowOptionsLink_(data.*)]]"
-        label="itemOptions" on-click="onExtensionOptionsTap_"
+        label="Extension options" on-click="onExtensionOptionsTap_"
         external></cr-link-row>
     <cr-link-row class="hr"
         id="extensionsActivityLogLink" hidden$="[[!showActivityLog]]"
-        label="viewActivityLog" on-click="onActivityLogTap_"
-        role-description="subpageArrowRoleDescription">
+        label="View activity log" on-click="onActivityLogTap_"
+        role-description="Subpage">
     </cr-link-row>
     <cr-link-row class="hr" hidden="[[!data.manifestHomePageUrl.length]]"
-        id="extensionWebsite" label="extensionWebsite"
+        id="Extension website" label="Extension website"
         on-click="onExtensionWebSiteTap_" external></cr-link-row>
     <cr-link-row class="hr" hidden="[[!data.webStoreUrl.length]]"
-        id="viewInStore" label="viewInStore"
+        id="View in Chrome Web Store" label="View in Chrome Web Store"
         on-click="onViewInStoreTap_" external></cr-link-row>
     <div class="section hr">
       <div class="section-title" role="heading" aria-level="2">
-        itemSource
+        Source
       </div>
       <div id="source" class="section-content">
         [[computeSourceString_(data.*)]]
       </div>
       <div id="load-path" class="section-content"
           hidden$="[[!data.prettifiedPath]]">
-        <span>itemExtensionPath</span>
+        <span>Extension path</span>
         <a is="action-link" on-click="onLoadPathTap_">
           [[data.prettifiedPath]]
         </a>
@@ -437,7 +437,7 @@ export function getTemplate() {
     </div>
     <cr-link-row class="hr" id="remove-extension"
         hidden="[[data.mustRemainInstalled]]"
-        label="itemRemoveExtension" on-click="onRemoveTap_">
+        label="Remove" on-click="onRemoveTap_">
     </cr-link-row>
   </div>
 </div>

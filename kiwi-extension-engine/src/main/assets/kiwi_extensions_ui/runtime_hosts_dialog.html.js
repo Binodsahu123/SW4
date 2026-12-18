@@ -1,14 +1,14 @@
 import {html} from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 export function getTemplate() {
   return html`<style include="cr-shared-style cr-icons shared-style"></style>
-<cr-dialog id="dialog" close-text="close">
+<cr-dialog id="dialog" Close-text="Close">
   <div slot="title">[[computeDialogTitle_(currentSite)]]</div>
   <div slot="body">
-    <cr-input id="input" label="runtimeHostsDialogInputLabel"
+    <cr-input id="input" label="Site"
         placeholder="http://example.com"
         value="{{site_}}" on-input="validate_"
         invalid="[[inputInvalid_]]"
-        error-message="runtimeHostsDialogInputError"
+        error-message="Not a valid URL pattern"
         spellcheck="false"
         autofocus>
     </cr-input>
@@ -19,8 +19,8 @@ export function getTemplate() {
     </div>
   </div>
   <div slot="button-container">
-    <cr-button class="cancel-button" on-click="onCancelTap_">
-      cancel
+    <cr-button class="Cancel-button" on-click="onCancelTap_">
+      Cancel
     </cr-button>
     <cr-button class="action-button" id="submit" on-click="onSubmitTap_"
         disabled="[[computeSubmitButtonDisabled_(inputInvalid_, site_)]]">

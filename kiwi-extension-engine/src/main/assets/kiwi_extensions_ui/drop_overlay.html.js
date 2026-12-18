@@ -40,7 +40,7 @@ export function getTemplate() {
 </style>
 <div id="container">
   <iron-icon icon="cr:extension"></iron-icon>
-  <div id="text">dropToInstall</div>
+  <div id="text">Drop to install</div>
 </div>
 `;
 }

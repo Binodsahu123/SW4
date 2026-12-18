@@ -421,9 +421,14 @@ export const loadTimeData = {
 """
 
     private const val I18N_MIXIN_SHIM = """
+import { loadTimeData } from 'https://kiwi-extensions.local/resources/js/load_time_data.m.js';
 export const I18nMixin = (superClass) => class extends superClass {
-  i18n(id, ...args) { return args.length ? id + ' ' + args.join(' ') : id; }
-  i18nAdvanced(id) { return id; }
+  i18n(id, ...args) {
+    let s = loadTimeData.getString(id);
+    args.forEach((a, i) => { s = s.replace('$' + (i + 1), String(a)); });
+    return s;
+  }
+  i18nAdvanced(id) { return loadTimeData.getString(id); }
 };
 """
 
@@ -561,6 +566,9 @@ export class CrToolbarElement extends PolymerElement {
   }
 }
 export class CrViewManagerElement extends PolymerElement {
+  static get template() {
+    return html`<style>:host{display:block;width:100%;}</style><slot></slot>`;
+  }
   switchView(viewId) {
     Array.from(this.children).forEach(ch => {
       ch.style.display = (!viewId || ch.id === viewId) ? 'block' : 'none';

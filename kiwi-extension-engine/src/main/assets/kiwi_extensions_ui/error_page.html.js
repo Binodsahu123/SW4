@@ -117,12 +117,12 @@ export function getTemplate() {
 <div class="page-container" id="container">
   <div class="page-content">
     <div id="heading" class="cr-title-text">
-      <cr-icon-button class="icon-arrow-back no-overlap" id="closeButton"
-          aria-label="back" on-click="onCloseButtonTap_">
+      <cr-icon-button class="icon-arrow-Back no-overlap" id="closeButton"
+          aria-label="Back" on-click="onCloseButtonTap_">
       </cr-icon-button>
-      <span role="heading" aria-level="2">errorsPageHeading</span>
+      <span role="heading" aria-level="2">Errors</span>
       <cr-button on-click="onClearAllTap_" hidden="[[!entries_.length]]">
-        clearAll
+        Clear all
       </cr-button>
     </div>
     <div class="section">
@@ -148,7 +148,7 @@ export function getTemplate() {
               <cr-icon-button class="icon-delete-gray"
                   on-click="onDeleteErrorAction_"
                   aria-describedby$="[[item.id]]"
-                  aria-label="clearEntry"></cr-icon-button>
+                  aria-label="Clear entry"></cr-icon-button>
             </div>
             <iron-collapse opened="[[isOpened_(index, selectedEntry_)]]">
               <div class="devtools-controls">
@@ -156,7 +156,7 @@ export function getTemplate() {
                     if="[[computeIsRuntimeError_(item)]]">
                   <div class="details-heading cr-title-text" role="heading"
                       aria-level="3">
-                    errorContext
+                    Context
                   </div>
                   <span class="context-url">
                     [[getContextUrl_(
@@ -164,7 +164,7 @@ export function getTemplate() {
                   </span>
                   <div class="details-heading cr-title-text" role="heading"
                       aria-level="3">
-                    stackTrace
+                    Stack trace
                   </div>
                   <ul class="stack-trace-container"
                       on-keydown="onStackKeydown_">
@@ -182,7 +182,7 @@ export function getTemplate() {
                 </template>
                 <extensions-code-section code="[[code_]]"
                     is-active="[[isOpened_(index, selectedEntry_)]]"
-                    could-not-display-code="noErrorsToShow">
+                    could-not-display-code="Nothing to see here!">
                 </extensions-code-section>
               </div>
             </iron-collapse>

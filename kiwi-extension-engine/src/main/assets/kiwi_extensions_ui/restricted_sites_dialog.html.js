@@ -8,11 +8,11 @@ export function getTemplate() {
     <span>[[getDialogWarning_(firstRestrictedSite)]]</span>
   </div>
   <div slot="button-container">
-    <cr-button class="cancel-button" on-click="onCancelClick_">
-      cancel
+    <cr-button class="Cancel-button" on-click="onCancelClick_">
+      Cancel
     </cr-button>
     <cr-button class="action-button" on-click="onSubmitClick_">
-      matchingRestrictedSitesAllow
+      Allow
     </cr-button>
   </div>
 </cr-dialog>

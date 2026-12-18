@@ -17,18 +17,18 @@ export function getTemplate() {
     }
   }
 </style>
-<cr-dialog id="dialog" close-text="close">
-  <div slot="title">installWarnings</div>
+<cr-dialog id="dialog" Close-text="Close">
+  <div slot="title">Install warnings</div>
   <div slot="body">
     <ul>
-      <template is="dom-repeat" items="[[installWarnings]]">
+      <template is="dom-repeat" items="[[Install warnings]]">
         <li>[[item]]</li>
       </template>
     </ul>
   </div>
   <div slot="button-container">
     <cr-button class="action-button" on-click="onOkTap_">
-      ok
+      OK
     </cr-button>
   </div>
 </cr-dialog>

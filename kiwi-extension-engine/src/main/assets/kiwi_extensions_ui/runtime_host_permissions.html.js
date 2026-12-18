@@ -47,7 +47,7 @@ export function getTemplate() {
     border-top: none;
   }
 
-  #add-host {
+  #Add-host {
     font-weight: 500;
     width: 100%;
   }
@@ -102,10 +102,10 @@ export function getTemplate() {
     <div id="section-heading">
       <div id="section-heading-heading">
         <span id="section-heading-text">
-          hostPermissionsHeading
+          Site access
         </span>
-        <a class="link-icon-button" aria-label="learnMore"
-            href="hostPermissionsLearnMoreLink" target="_blank"
+        <a class="link-icon-button" aria-label="Learn more"
+            href="Learn more" target="_blank"
             on-click="onLearnMoreClick_">
           <iron-icon icon="cr:help-outline"></iron-icon>
         </a>
@@ -116,13 +116,13 @@ export function getTemplate() {
             value="[[permissions.hostAccess]]"
             aria-labelledby="section-heading-text">
           <option value="[[HostAccess_.ON_CLICK]]">
-            hostAccessOnClick
+            On click
           </option>
           <option value="[[HostAccess_.ON_SPECIFIC_SITES]]">
-            hostAccessOnSpecificSites
+            On specific sites
           </option>
           <option value="[[HostAccess_.ON_ALL_SITES]]">
-            hostAccessOnAllSites
+            On all sites
           </option>
         </select>
       </div>
@@ -135,16 +135,16 @@ export function getTemplate() {
     <div id="new-section-heading">
       <div id="new-section-heading-title">
         <span id="new-section-heading-text">
-            newHostPermissionsHeading
+            Host permissions
         </span>
-        <a class="link-icon-button" aria-label="learnMore"
-            href="hostPermissionsLearnMoreLink" target="_blank"
+        <a class="link-icon-button" aria-label="Learn more"
+            href="Learn more" target="_blank"
             on-click="onLearnMoreClick_">
           <iron-icon icon="cr:help-outline"></iron-icon>
         </a>
       </div>
       <span id="new-section-heading-subtext">
-        hostPermissionsSubHeading
+        Automatically allow access on the following sites
       </span>
       <div id="host-access-row">
         <select id="newHostAccess" class="md-select"
@@ -152,19 +152,19 @@ export function getTemplate() {
             value="[[permissions.hostAccess]]"
             aria-labelledby="new-section-heading-text">
           <option value="[[HostAccess_.ON_CLICK]]">
-            hostAccessWhenClicked
+            When you click the extension
           </option>
           <option value="[[HostAccess_.ON_SPECIFIC_SITES]]">
-            hostAccessAllowOnSpecificSites
+            Allow on specific sites
           </option>
           <option value="[[HostAccess_.ON_ALL_SITES]]">
-            hostAccessAllowOnAllSites
+            Allow on all sites
           </option>
         </select>
-        <cr-button id="add-site-button"
+        <cr-button id="Add-site-button"
             hidden="[[!showSpecificSites_(permissions.*)]]"
             on-click="onAddHostClick_">
-          add
+          Add
         </cr-button>
       </div>
     </div>
@@ -183,33 +183,33 @@ export function getTemplate() {
         <cr-icon-button class="icon-edit edit-host"
             on-click="onEditHostClick_"
             hidden$="[[!enableEnhancedSiteControls]]"></cr-icon-button>
-        <cr-icon-button class="icon-delete-gray remove-host"
+        <cr-icon-button class="icon-delete-gray Remove-host"
             on-click="onDeleteHostClick_"
             hidden$="[[!enableEnhancedSiteControls]]"></cr-icon-button>
         <cr-icon-button class="icon-more-vert open-edit-host"
             on-click="onOpenEditHostClick_"
-            title="hostPermissionsEdit"
+            title="Edit"
             hidden$="[[enableEnhancedSiteControls]]"></cr-icon-button>
       </li>
     </template>
     <li hidden$="[[enableEnhancedSiteControls]]">
-      <a id="add-host" is="action-link" on-click="onAddHostClick_">
-        itemSiteAccessAddHost
+      <a id="Add-host" is="action-link" on-click="onAddHostClick_">
+        Add a new page
       </a>
     </li>
   </ul>
 </template>
 
-<cr-action-menu id="hostActionMenu" role-description="menu">
-  <button class="dropdown-item" id="action-menu-edit"
+<cr-action-Menu id="hostActionMenu" role-description="Menu">
+  <button class="dropdown-item" id="action-Menu-edit"
       on-click="onActionMenuEditClick_">
-    hostPermissionsEdit
+    Edit
   </button>
-  <button class="dropdown-item" id="action-menu-remove"
+  <button class="dropdown-item" id="action-Menu-Remove"
       on-click="onActionMenuRemoveClick_">
-    remove
+    Remove
   </button>
-</cr-action-menu>
+</cr-action-Menu>
 <template is="dom-if" if="[[showHostDialog_]]" restamp>
   <extensions-runtime-hosts-dialog
       delegate="[[delegate]]" item-id="[[itemId]]"
@@ -217,19 +217,19 @@ export function getTemplate() {
       current-site="[[hostDialogModel_]]"
       update-host-access="[[dialogShouldUpdateHostAccess_(oldHostAccess_)]]"
       on-close="onHostDialogClose_"
-      on-cancel="onHostDialogCancel_">
+      on-Cancel="onHostDialogCancel_">
   </extensions-runtime-hosts-dialog>
 </template>
 <template is="dom-if" if="[[showRemoveSiteDialog_]]" restamp>
-  <cr-dialog id="removeSitesDialog" on-cancel="onRemoveSitesWarningCancel_"
+  <cr-dialog id="removeSitesDialog" on-Cancel="onRemoveSitesWarningCancel_"
       show-on-attach>
-    <div slot="title">removeSitesDialogTitle</div>
+    <div slot="title">Remove site</div>
     <div slot="button-container">
-      <cr-button class="cancel-button" on-click="onRemoveSitesWarningCancel_">
-        cancel
+      <cr-button class="Cancel-button" on-click="onRemoveSitesWarningCancel_">
+        Cancel
       </cr-button>
       <cr-button class="action-button" on-click="onRemoveSitesWarningConfirm_">
-        remove
+        Remove
       </cr-button>
     </div>
   </cr-dialog>

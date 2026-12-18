@@ -20,11 +20,11 @@ export function getTemplate() {
     </cr-radio-group>
   </div>
   <div slot="button-container">
-    <cr-button class="cancel-button" on-click="onCancelClick_">
-      cancel
+    <cr-button class="Cancel-button" on-click="onCancelClick_">
+      Cancel
     </cr-button>
     <cr-button class="action-button" id="submit" on-click="onSubmitClick_">
-      save
+      Save
     </cr-button>
   </div>
 </cr-dialog>

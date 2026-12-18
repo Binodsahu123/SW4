@@ -19,7 +19,7 @@ export function getTemplate() {
       <cr-icon-button class="icon-arrow-back no-overlap" id="closeButton"
           on-click="onCloseButtonClick_">
       </cr-icon-button>
-      <span class="cr-title-text">sitePermissionsAllSitesPageTitle</span>
+      <span class="cr-title-text">All sites</span>
     </div>
     <div id="site-groups">
       <template is="dom-repeat" items="[[siteGroups_]]">

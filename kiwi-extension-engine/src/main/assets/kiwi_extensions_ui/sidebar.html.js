@@ -62,27 +62,27 @@ export function getTemplate() {
   <!-- Values for "data-path" attribute must match the "Page" enum. -->
   <a class="section-item" id="sectionsExtensions" href="/"
       on-click="onLinkTap_" data-path="items-list">
-    sidebarExtensions
+    Extensions
     <paper-ripple></paper-ripple>
   </a>
   <a class="section-item" id="sections-site-permissions"
       hidden="[[!enableEnhancedSiteControls]]"
-      href="/sitePermissions" on-click="onLinkTap_"
+      href="/Site permissions" on-click="onLinkTap_"
       data-path="site-permissions">
-    sitePermissions
+    Site permissions
     <paper-ripple></paper-ripple>
   </a>
   <a class="section-item" id="sectionsShortcuts" href="/shortcuts"
       on-click="onLinkTap_" data-path="keyboard-shortcuts">
-    keyboardShortcuts
+    Keyboard shortcuts
     <paper-ripple></paper-ripple>
   </a>
 </iron-selector>
 <div>
   <div class="separator"></div>
   <a class="section-item" id="more-extensions" target="_blank"
-      href="getMoreExtensionsUrl" on-click="onMoreExtensionsTap_">
-    <span>openChromeWebStore</span>
+      href="https://chromewebstore.google.com/" on-click="onMoreExtensionsTap_">
+    <span>Open Chrome Web Store</span>
     <div class="cr-icon icon-external"></div>
     <paper-ripple></paper-ripple>
   </a>

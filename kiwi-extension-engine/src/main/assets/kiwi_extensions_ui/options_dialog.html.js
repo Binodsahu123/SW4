@@ -53,8 +53,8 @@ export function getTemplate() {
   }
 </style>
 
-<cr-dialog id="dialog" close-text="close"
-    on-close="onClose_" show-close-button>
+<cr-dialog id="dialog" Close-text="Close"
+    on-Close="onClose_" show-Close-button>
   <div slot="title">
     <div id="icon-and-name-wrapper">
       <img id="icon" src="[[data_.iconUrl]]" alt="">

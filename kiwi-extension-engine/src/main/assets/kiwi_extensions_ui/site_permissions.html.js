@@ -30,22 +30,22 @@ export function getTemplate() {
   }
 </style>
 <div class="page-container" id="container">
-  <div id="header">sitePermissionsPageTitle</div>
+  <div id="header">Site permissions</div>
   <div id="site-permissions-container">
     <div id="site-lists">
       <site-permissions-list
           delegate="[[delegate]]"
-          header="permittedSites"
+          header="Allowed sites"
           site-set="[[userSiteSetEnum_.PERMITTED]]"
-          sites="[[permittedSites]]"></site-permissions-list>
+          sites="[[Allowed sites]]"></site-permissions-list>
       <site-permissions-list
           delegate="[[delegate]]"
-          header="restrictedSites"
+          header="Restricted sites"
           site-set="[[userSiteSetEnum_.RESTRICTED]]"
-          sites="[[restrictedSites]]"></site-permissions-list>
+          sites="[[Restricted sites]]"></site-permissions-list>
     </div>
     <cr-link-row class="hr" id="allSitesLink"
-        label="sitePermissionsViewAllSites"
+        label="View all sites"
         on-click="onAllSitesLinkClick_">
     </cr-link-row>
   </div>

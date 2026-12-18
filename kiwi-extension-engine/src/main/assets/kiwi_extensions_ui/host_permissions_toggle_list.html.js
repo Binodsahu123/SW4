@@ -41,9 +41,9 @@ export function getTemplate() {
   }
 </style>
 <div id="section-heading" hidden$="[[enableEnhancedSiteControls]]">
-  <span>hostPermissionsDescription</span>
-  <a id="linkIconButton" aria-label="learnMore"
-      href="hostPermissionsLearnMoreLink" target="_blank"
+  <span>Allow this extension to read and change all your data on websites you visit:</span>
+  <a id="linkIconButton" aria-label="Learn more"
+      href="Learn more" target="_blank"
       on-click="onLearnMoreClick_">
     <iron-icon icon="cr:help-outline"></iron-icon>
   </a>
@@ -53,10 +53,10 @@ export function getTemplate() {
       id="allHostsToggle"
       on-change="onAllHostsToggleChanged_">
     <span class="[[getAllHostsToggleLabelClass_(enableEnhancedSiteControls)]]">
-      itemAllowOnFollowingSites
+      Allow on the following sites
     </span>
-    <a id="linkIconButton" aria-label="learnMore"
-        href="hostPermissionsLearnMoreLink" target="_blank"
+    <a id="linkIconButton" aria-label="Learn more"
+        href="Learn more" target="_blank"
         on-click="onLearnMoreClick_"
         hidden$="[[!enableEnhancedSiteControls]]">
       <iron-icon icon="cr:help-outline"></iron-icon>

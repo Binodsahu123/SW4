@@ -7,7 +7,7 @@ export function getTemplate() {
   }
 </style>
 
-<cr-dialog id="dialog" close-text="close">
+<cr-dialog id="dialog" Close-text="Close">
   <div class="title" slot="title">[[title_]]</div>
   <!-- No whitespace or new-lines allowed within the div.body tag. -->
   <div class="body" slot="body">[[model.message]]</div>

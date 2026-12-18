@@ -90,10 +90,10 @@ export function getTemplate() {
                 value="[[
                     triggerScopeChange_(command.scope, CommandScope_)]]">
               <option value$="[[CommandScope_.CHROME]]">
-                shortcutScopeInChrome
+                In Browser
               </option>
               <option value$="[[CommandScope_.GLOBAL]]">
-                shortcutScopeGlobal
+                Global
               </option>
             </select>
           </div>

@@ -239,14 +239,14 @@ export function getTemplate() {
           </span>
           <span id="suspicious-warning" aria-describedby="a11yAssociation"
               hidden$="[[!data.disableReasons.suspiciousInstall]]">
-            itemSuspiciousInstall
-            <a target="_blank" href="suspiciousInstallHelpUrl">
-              learnMore
+            This extension is not listed in the Chrome Web Store.
+            <a target="_blank" href="https://support.google.com/chrome?p=ui_remove_non_cws_extensions">
+              Learn more
             </a>
           </span>
           <span id="corrupted-warning" aria-describedby="a11yAssociation"
               hidden$="[[!data.disableReasons.corruptInstall]]">
-            itemCorruptInstall
+            This extension may have been corrupted.
           </span>
           <span id="blacklisted-warning"><!-- No whitespace
             -->[[data.blacklistText]]<!-- so we can use :empty in css.
@@ -260,9 +260,9 @@ export function getTemplate() {
               icon="extensions-icons:safebrowsing_warning">
           </iron-icon>
           <span class="cr-secondary-text" aria-describedby="a11yAssociation">
-            itemAllowlistWarning
-            <a href="enhancedSafeBrowsingWarningHelpUrl" target="_blank">
-              learnMore
+            This extension is not in the Enhanced Safe Browsing allowlist.
+            <a href="https://support.google.com/chrome?p=safe_browsing" target="_blank">
+              Learn more
             </a>
           </span>
         </div>
@@ -278,7 +278,7 @@ export function getTemplate() {
           <div>
             <div id="inspect-views" class="cr-secondary-text">
               <span aria-describedby="a11yAssociation">
-                itemInspectViews
+                Inspect views
               </span>
               <a class="clippable-flex-text" is="action-link"
                   title="[[computeFirstInspectTitle_(firstInspectView_)]]"
@@ -300,43 +300,43 @@ export function getTemplate() {
     <div class="layout flex horizontal center">
       <cr-button id="detailsButton" on-click="onDetailsTap_"
           aria-describedby="a11yAssociation">
-        itemDetails
+        Details
       </cr-button>
       <cr-button id="removeButton" on-click="onRemoveTap_"
           aria-describedby="a11yAssociation"
           hidden="[[data.mustRemainInstalled]]">
-        remove
+        Remove
       </cr-button>
       <template is="dom-if" if="[[shouldShowErrorsButton_(data.*)]]">
         <cr-button id="errors-button" on-click="onErrorsTap_"
             aria-describedby="a11yAssociation">
-          itemErrors
+          Errors
         </cr-button>
       </template>
     </div>
     <template is="dom-if" if="[[!computeDevReloadButtonHidden_(data.*)]]">
       <cr-icon-button id="dev-reload-button" class="icon-refresh no-overlap"
-          aria-label="itemReload" aria-describedby="a11yAssociation"
+          aria-label="Reload" aria-describedby="a11yAssociation"
           on-click="onReloadTap_"></cr-icon-button>
     </template>
     <template is="dom-if"
         if="[[showRepairButton_(data.disableReasons.corruptInstall)]]">
       <cr-button id="repair-button" class="action-button"
           aria-describedby="a11yAssociation" on-click="onRepairTap_">
-        itemRepair
+        Repair
       </cr-button>
     </template>
     <template is="dom-if" if="[[showReloadButton_(data.state)]]">
       <cr-button id="terminated-reload-button" on-click="onReloadTap_"
           aria-describedby="a11yAssociation" class="action-button">
-        itemReload
+        Reload
       </cr-button>
     </template>
     <cr-tooltip-icon id="parentDisabledPermissionsToolTip"
         hidden$="[[!data.disableReasons.parentDisabledPermissions]]"
-        tooltip-text="parentDisabledPermissions"
+        tooltip-text="Permissions managed by parent"
         icon-class="cr20:kite"
-        icon-aria-label="parentDisabledPermissions">
+        icon-aria-label="Permissions managed by parent">
     </cr-tooltip-icon>
     <cr-toggle id="enableToggle"
         aria-label$="[[appOrExtension(

@@ -33,8 +33,8 @@ export function getTemplate() {
 >
 </extensions-toolbar>
 <template is="dom-if" if="[[showDrawer_]]" restamp>
-  <cr-drawer id="drawer" heading="toolbarTitle"
-      align="textdirection" on-close="onDrawerClose_">
+  <cr-drawer id="drawer" heading="Extensions"
+      align="ltr" on-close="onDrawerClose_">
     <div slot="body">
       <extensions-sidebar id="sidebar"
           enable-enhanced-site-controls="[[enableEnhancedSiteControls]]"

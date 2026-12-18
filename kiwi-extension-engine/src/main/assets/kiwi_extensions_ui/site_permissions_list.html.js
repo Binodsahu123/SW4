@@ -37,9 +37,9 @@ export function getTemplate() {
 </style>
 <div id="site-list-header-container">
   <span>[[header]]</span>
-  <cr-button id="addSite" on-click="onAddSiteClick_">add</cr-button>
+  <cr-button id="addSite" on-click="onAddSiteClick_">Add</cr-button>
 </div>
-<div id="no-sites" hidden$="[[hasSites_(sites)]]">noSitesAdded</div>
+<div id="no-sites" hidden$="[[hasSites_(sites)]]">No sites added</div>
 <div id="sites-list" hidden$="[[!hasSites_(sites)]]">
   <template is="dom-repeat" items="[[sites]]">
     <div class="site-row">
@@ -55,15 +55,15 @@ export function getTemplate() {
 <cr-action-menu id="siteActionMenu">
   <button class="dropdown-item" id="edit-site-url"
       on-click="onEditSiteUrlClick_">
-    sitePermissionsEditUrl
+    Edit URL
   </button>
   <button class="dropdown-item" id="edit-site-permissions"
       on-click="onEditSitePermissionsClick_">
-    sitePermissionsEditPermissions
+    Edit permissions
   </button>
-  <button class="dropdown-item" id="remove-site"
+  <button class="dropdown-item" id="Remove-site"
       on-click="onRemoveSiteClick_">
-    remove
+    Remove
   </button>
 </cr-action-menu>
 

@@ -14,31 +14,31 @@ export function getTemplate() {
     margin-inline-end: 8px;
   }
 </style>
-<cr-dialog id="dialog" close-text="close">
-  <div slot="title">loadErrorHeading</div>
+<cr-dialog id="dialog" Close-text="Close">
+  <div slot="title">Failed to load extension</div>
   <div slot="body">
     <div id="info">
       <div id="file" class="description-row">
-        <span class="row-label">loadErrorFileLabel</span>
+        <span class="row-label">File</span>
         <span class="row-value">[[loadError.path]]</span>
       </div>
       <div id="error" class="description-row">
-        <span class="row-label">loadErrorErrorLabel</span>
+        <span class="row-label">Error</span>
         <span class="row-value">[[loadError.error]]</span>
       </div>
     </div>
     <extensions-code-section id="code"
-        could-not-display-code="loadErrorCouldNotLoadManifest">
+        could-not-display-code="Could not load manifest.">
     </extensions-code-section>
   </div>
   <div slot="button-container">
     <paper-spinner-lite active="[[retrying_]]"></paper-spinner-lite>
-    <cr-button class="cancel-button" on-click="close">
-      cancel
+    <cr-button class="Cancel-button" on-click="Close">
+      Cancel
     </cr-button>
     <cr-button class="action-button" disabled="[[retrying_]]"
         on-click="onRetryTap_">
-      loadErrorRetry
+      Retry
     </cr-button>
   </div>
 </cr-dialog>
