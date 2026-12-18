@@ -46,7 +46,7 @@ object KiwiChromeResourcesShim {
         WebResourceResponse("text/css", "utf-8", 200, "OK", corsHeaders, ByteArrayInputStream(body.toByteArray()))
 
     private fun buildCss(path: String): String = when {
-        path.endsWith("md_colors.css") -> ":root { --md-background-color: #ffffff; --md-toolbar-color: #ffffff; --md-toolbar-height: 56px; --cr-primary-text-color: #202124; --cr-secondary-text-color: #5f6368; --google-blue-600: #1a73e8; --cr-card-background-color: #ffffff; }"
+        path.endsWith("md_colors.css") -> ":root { --md-background-color: #ffffff; --md-toolbar-color: #ffffff; --md-toolbar-height: 56px; --cr-primary-text-color: #202124; --cr-secondary-text-color: #5f6368; --google-blue-600: #1a73e8; --google-grey-300: #dadce0; --cr-card-background-color: #ffffff; --cr-card-border-radius: 8px; --cr-card-shadow: 0 1px 2px rgba(60,64,67,0.3); --cr-separator-color: #dadce0; --cr-link-color: #1a73e8; --cr-button-height: 32px; }"
         else -> "html, body { font-family: system-ui, -apple-system, Roboto, sans-serif; margin: 0; background: #f8f9fa; color: #202124; height: 100%; overflow: auto; } [hidden] { display: none !important; }"
     }
 
@@ -114,23 +114,60 @@ export class PolymerElement extends HTMLElement {
   constructor() {
     super();
     this.__props = {};
+    this.__ensureProps();
+  }
+  __ensureProps() {
     const props = this.constructor.properties || {};
     for (const [k, def] of Object.entries(props)) {
-      const val = typeof def === 'object' && def !== null && 'value' in def
+      const desc = Object.getOwnPropertyDescriptor(this, k);
+      if (desc && typeof desc.get === 'function' && typeof desc.set === 'function') continue;
+      const existing = desc ? desc.value : undefined;
+      const hasVal = typeof def === 'object' && def !== null && 'value' in def;
+      const defaultVal = hasVal
         ? (typeof def.value === 'function' ? def.value.call(this) : def.value)
         : undefined;
-      this.__props[k] = val;
-      if (!(k in this)) {
-        Object.defineProperty(this, k, {
-          get: () => this.__props[k],
-          set: (v) => { this.__props[k] = v; this.__scheduleRender(); },
-          configurable: true
-        });
+      this.__props[k] = existing !== undefined ? existing : (this.__props[k] !== undefined ? this.__props[k] : defaultVal);
+      Object.defineProperty(this, k, {
+        get: () => this.__props[k],
+        set: (v) => {
+          const old = this.__props[k];
+          this.__props[k] = v;
+          if (this.__initialized && old !== v) {
+            if (typeof def === 'object' && def && def.observer && typeof this[def.observer] === 'function') {
+              try { this[def.observer](v, old); } catch (_) {}
+            }
+            this.__runComputedAndObservers();
+          }
+          this.__scheduleRender();
+        },
+        configurable: true
+      });
+    }
+  }
+  __runComputedAndObservers() {
+    const props = this.constructor.properties || {};
+    for (const [k, def] of Object.entries(props)) {
+      if (typeof def === 'object' && def && typeof def.computed === 'string') {
+        const m = def.computed.match(/^(\w+)\(([^)]*)\)$/);
+        if (m && typeof this[m[1]] === 'function') {
+          const args = m[2].split(',').map(s => s.trim()).filter(Boolean).map(p => this.get(p.replace(/\.\*$/, '')));
+          try { this.__props[k] = this[m[1]].apply(this, args); } catch (_) {}
+        }
+      }
+    }
+    const obsList = this.constructor.observers || [];
+    for (const obs of obsList) {
+      if (typeof obs !== 'string') continue;
+      const m = obs.match(/^(\w+)\(([^)]*)\)$/);
+      if (m && typeof this[m[1]] === 'function') {
+        const args = m[2].split(',').map(s => s.trim()).filter(Boolean).map(p => this.get(p.replace(/\.\*$/, '')));
+        try { this[m[1]].apply(this, args); } catch (_) {}
       }
     }
   }
   ready() {}
   connectedCallback() {
+    this.__ensureProps();
     if (!this.__initialized) {
       this.__initialized = true;
       const tpl = this.constructor.template;
@@ -145,6 +182,13 @@ export class PolymerElement extends HTMLElement {
       }
       this.__bindTree(root, {});
       this.ready();
+      const props = this.constructor.properties || {};
+      for (const [k, def] of Object.entries(props)) {
+        if (typeof def === 'object' && def && def.observer && this.__props[k] !== undefined && typeof this[def.observer] === 'function') {
+          try { this[def.observer](this.__props[k], undefined); } catch (_) {}
+        }
+      }
+      this.__runComputedAndObservers();
     }
     this.__renderBindings();
   }
@@ -246,19 +290,31 @@ export class PolymerElement extends HTMLElement {
         }
       } else if (isAttr === 'dom-repeat') {
         const itemsExpr = (tpl.getAttribute('items') || '').replace(/^\[\[|\]\]$|\{\{|\}\}$/g, '');
-        const items = evalExpr(this, scope, itemsExpr);
+        let items = evalExpr(this, scope, itemsExpr);
+        const filterAttr = tpl.getAttribute('filter');
+        if (Array.isArray(items) && filterAttr) {
+          const filterExpr = filterAttr.replace(/^\[\[|\]\]$|\{\{|\}\}$/g, '');
+          const filterFn = evalExpr(this, scope, filterExpr);
+          if (typeof filterFn === 'function') items = items.filter(filterFn);
+        }
         if (!tpl.__container) {
           tpl.__container = document.createElement('div');
           tpl.__container.style.display = 'contents';
           tpl.parentNode.insertBefore(tpl.__container, tpl.nextSibling);
         }
         tpl.__container.innerHTML = '';
-        if (Array.isArray(items)) {
-          items.forEach((item, index) => {
-            const frag = tpl.content.cloneNode(true);
-            this.__bindTree(frag, { item, index });
-            tpl.__container.appendChild(frag);
-          });
+        const list = Array.isArray(items) ? items : [];
+        list.forEach((item, index) => {
+          const frag = tpl.content.cloneNode(true);
+          this.__bindTree(frag, { item, index });
+          tpl.__container.appendChild(frag);
+        });
+        const countAttr = tpl.getAttribute('rendered-item-count');
+        if (countAttr) {
+          const propName = countAttr.replace(/^\[\[|\]\]$|\{\{|\}\}$/g, '').split('::')[0].trim();
+          if (propName && this[propName] !== list.length) {
+            this[propName] = list.length;
+          }
         }
       }
     });
@@ -297,7 +353,23 @@ export const IronA11yAnnouncer = {
     private const val GENERIC_POLYMER_COMPONENT = """
 import { PolymerElement } from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 export class IronCollapseElement extends PolymerElement {}
-export class IronIconElement extends PolymerElement {}
+export class IronIconElement extends PolymerElement {
+  static get properties() { return { icon: { type: String, value: '' } }; }
+  static get template() {
+    return html`<style>:host{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;font-size:16px;}</style><span>[[_glyph(icon)]]</span>`;
+  }
+  _glyph(ic) {
+    if (!ic) return '';
+    if (ic.includes('arrow-back')) return '←';
+    if (ic.includes('menu')) return '☰';
+    if (ic.includes('more-vert')) return '⋮';
+    if (ic.includes('close') || ic.includes('clear')) return '✕';
+    if (ic.includes('error') || ic.includes('warning')) return '⚠';
+    if (ic.includes('extension')) return '🧩';
+    if (ic.includes('open-in-new')) return '↗';
+    return '•';
+  }
+}
 export class IronSelectorElement extends PolymerElement {}
 export class PaperRippleElement extends PolymerElement {}
 export class PaperSpinnerLiteElement extends PolymerElement {}
@@ -477,11 +549,16 @@ export class CrToggleElement extends PolymerElement {
   }
 }
 export class CrToolbarElement extends PolymerElement {
-  static get properties() { return { pageName: { type: String, value: 'Extensions' } }; }
+  static get properties() { return { pageName: { type: String, value: 'Extensions' }, showMenu: { type: Boolean, value: false } }; }
   static get template() {
-    return html`<style>:host{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#fff;border-bottom:1px solid #e0e0e0;}</style><strong style="font-size:18px;">[[pageName]]</strong><div style="display:flex;align-items:center;gap:8px;"><slot></slot></div>`;
+    return html`<style>:host{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid #e0e0e0;}</style><div style="display:flex;align-items:center;gap:10px;"><button id="menuBtn" on-click="_onMenuTap" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px 8px;color:#5f6368;">☰</button><strong style="font-size:18px;color:#202124;">Extensions</strong></div><input id="searchInput" on-input="_onSearchInput" placeholder="Search extensions" style="flex:1;min-width:140px;max-width:320px;padding:6px 10px;border:1px solid #dadce0;border-radius:18px;font-size:13px;background:#f1f3f4;"><div style="display:flex;align-items:center;gap:8px;"><slot></slot></div>`;
   }
-  getSearchField() { return { getValue: () => '', setValue: () => {} }; }
+  _onMenuTap() { this.fire('cr-toolbar-menu-tap', {}); }
+  _onSearchInput(ev) { this.fire('search-changed', ev.target ? ev.target.value : ''); }
+  getSearchField() {
+    const inp = this.shadowRoot && this.shadowRoot.getElementById('searchInput');
+    return { getValue: () => (inp ? inp.value : ''), setValue: (v) => { if (inp) inp.value = v || ''; } };
+  }
 }
 export class CrViewManagerElement extends PolymerElement {
   switchView(viewId) {
@@ -490,11 +567,58 @@ export class CrViewManagerElement extends PolymerElement {
     });
   }
 }
-export class CrActionMenuElement extends PolymerElement { showAt() {} close() {} }
-export class CrLazyRenderElement extends PolymerElement { get() { return document.createElement('div'); } }
-export class CrIconButtonElement extends PolymerElement {}
-export class CrLinkRowElement extends PolymerElement {}
-export class CrExpandButtonElement extends PolymerElement {}
+export class CrActionMenuElement extends PolymerElement {
+  static get template() {
+    return html`<style>:host{display:none;position:fixed;right:16px;top:64px;background:#fff;border:1px solid #dadce0;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.15);padding:6px 0;z-index:120;}:host([open]){display:block;}</style><slot></slot>`;
+  }
+  showAt() { this.setAttribute('open', ''); this.style.display = 'block'; }
+  close() { this.removeAttribute('open'); this.style.display = 'none'; }
+  get open() { return this.hasAttribute('open'); }
+}
+export class CrLazyRenderElement extends PolymerElement {
+  get() {
+    if (this.__stamped) return this.__stamped;
+    const tpl = this.querySelector('template');
+    if (tpl && tpl.content) {
+      const frag = tpl.content.cloneNode(true);
+      const first = frag.firstElementChild;
+      const host = this.getRootNode && this.getRootNode().host;
+      if (host && typeof host.__bindTree === 'function') {
+        host.__bindTree(frag, {});
+      }
+      this.parentNode.insertBefore(frag, this.nextSibling);
+      if (host && typeof host.__renderBindings === 'function') host.__renderBindings();
+      this.__stamped = first;
+      return first;
+    }
+    return document.createElement('div');
+  }
+}
+export class CrIconButtonElement extends PolymerElement {
+  static get properties() { return { ironIcon: { type: String, value: '' } }; }
+  static get template() {
+    return html`<style>:host{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;cursor:pointer;color:#5f6368;font-size:16px;}</style><span>[[_glyph(ironIcon)]]</span><slot></slot>`;
+  }
+  _glyph(ic) {
+    if (!ic) return '•';
+    if (ic.includes('arrow-back')) return '←';
+    if (ic.includes('more-vert')) return '⋮';
+    if (ic.includes('close') || ic.includes('clear')) return '✕';
+    return '•';
+  }
+}
+export class CrLinkRowElement extends PolymerElement {
+  static get properties() { return { label: { type: String, value: '' }, subLabel: { type: String, value: '' } }; }
+  static get template() {
+    return html`<style>:host{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #eceff1;cursor:pointer;}</style><div><div style="font-size:14px;color:#202124;">[[label]]</div><div style="font-size:12px;color:#5f6368;">[[subLabel]]</div></div><span>›</span>`;
+  }
+}
+export class CrExpandButtonElement extends PolymerElement {
+  static get properties() { return { expanded: { type: Boolean, value: false } }; }
+  static get template() {
+    return html`<style>:host{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:8px 0;}</style><slot></slot><span>▾</span>`;
+  }
+}
 export class CrRadioButtonElement extends PolymerElement {}
 export class CrRadioGroupElement extends PolymerElement {}
 export class ManagedFootnoteElement extends PolymerElement {}
