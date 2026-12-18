@@ -30,11 +30,7 @@ export function getTemplate() {
     delegate="[[delegate]]" on-cr-toolbar-menu-tap="onMenuButtonTap_"
     on-search-changed="onFilterChanged_"
     extensions="[[extensions_]]"
-<if expr="chromeos_ash">
-    on-kiosk-tap="onKioskTap_"
-    kiosk-enabled="[[kioskEnabled_]]"
-</if>
-    >
+>
 </extensions-toolbar>
 <template is="dom-if" if="[[showDrawer_]]" restamp>
   <cr-drawer id="drawer" heading="toolbarTitle"
@@ -111,12 +107,6 @@ export function getTemplate() {
       on-close="onLoadErrorDialogClose_">
   </extensions-load-error>
 </template>
-<if expr="chromeos_ash">
-<template is="dom-if" if="[[showKioskDialog_]]" restamp>
-  <extensions-kiosk-dialog id="kiosk-dialog" on-close="onKioskDialogClose_">
-  </extensions-kiosk-dialog>
-</template>
-</if>
 <template is="dom-if" if="[[showInstallWarningsDialog_]]" restamp>
   <extensions-install-warnings-dialog
       on-close="onInstallWarningsDialogClose_"

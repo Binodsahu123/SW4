@@ -112,13 +112,7 @@ export function getTemplate() {
         title="toolbarUpdateNowTooltip">
       toolbarUpdateNow
     </cr-button>
-<if expr="chromeos_ash">
-    <cr-button id="kioskExtensions" on-click="onKioskTap_"
-        hidden$="[[!kioskEnabled]]">
-      manageKioskApp
-    </cr-button>
-</if>
-  </div>
+</div>
 </div>
 `;
 }

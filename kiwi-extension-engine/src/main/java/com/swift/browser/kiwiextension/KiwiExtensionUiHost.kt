@@ -119,26 +119,33 @@ class KiwiExtensionUiHost(
             recordSmallCount() {},
             recordValue() {}
           };
+          function showErr(msg) {
+            var box = document.getElementById('__kiwi_err_box');
+            if (!box) {
+              box = document.createElement('pre');
+              box.id = '__kiwi_err_box';
+              box.style.cssText = 'position:fixed;bottom:0;left:0;right:0;max-height:40%;overflow:auto;background:#fff0f0;color:#b00020;font-size:11px;padding:8px;margin:0;z-index:99999;border-top:1px solid #b00020;';
+              (document.body || document.documentElement).appendChild(box);
+            }
+            box.textContent += msg + '\n';
+          }
           window.addEventListener('error', function(e) {
-            var box = document.getElementById('__kiwi_err_box');
-            if (!box) {
-              box = document.createElement('pre');
-              box.id = '__kiwi_err_box';
-              box.style.cssText = 'position:fixed;bottom:0;left:0;right:0;max-height:40%;overflow:auto;background:#fff0f0;color:#b00020;font-size:11px;padding:8px;margin:0;z-index:99999;border-top:1px solid #b00020;';
-              (document.body || document.documentElement).appendChild(box);
-            }
-            box.textContent += (e.message || e) + '\n';
-          });
+            showErr((e.message || e) + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : ''));
+          }, true);
           window.addEventListener('unhandledrejection', function(e) {
-            var box = document.getElementById('__kiwi_err_box');
-            if (!box) {
-              box = document.createElement('pre');
-              box.id = '__kiwi_err_box';
-              box.style.cssText = 'position:fixed;bottom:0;left:0;right:0;max-height:40%;overflow:auto;background:#fff0f0;color:#b00020;font-size:11px;padding:8px;margin:0;z-index:99999;border-top:1px solid #b00020;';
-              (document.body || document.documentElement).appendChild(box);
-            }
-            box.textContent += 'Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason) + '\n';
+            showErr('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
           });
+          var origErr = console.error;
+          console.error = function() {
+            try { showErr('console.error: ' + Array.from(arguments).join(' ')); } catch (_) {}
+            return origErr.apply(console, arguments);
+          };
+          setTimeout(function() {
+            var mgr = document.querySelector('extensions-manager');
+            if (!mgr || !mgr.shadowRoot) {
+              showErr('Diag: extensions-manager shadowRoot missing (defined=' + Boolean(customElements.get('extensions-manager')) + ')');
+            }
+          }, 1500);
           function callNative(method, args) {
             if (!window.KiwiDevPrivateBridge) return Promise.resolve(null);
             const raw = window.KiwiDevPrivateBridge.invoke(method, JSON.stringify(args || []));

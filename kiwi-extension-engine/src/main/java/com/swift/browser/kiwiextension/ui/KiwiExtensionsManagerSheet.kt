@@ -84,6 +84,8 @@ fun KiwiExtensionsManagerSheet(
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = true
+                        settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+                        clearCache(true)
                         addJavascriptInterface(engine.uiHost, "KiwiDevPrivateBridge")
                         webViewClient = object : WebViewClient() {
                             override fun shouldInterceptRequest(
