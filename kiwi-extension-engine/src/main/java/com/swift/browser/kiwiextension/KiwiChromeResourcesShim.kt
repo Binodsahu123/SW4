@@ -351,7 +351,7 @@ export const IronA11yAnnouncer = {
 """
 
     private const val GENERIC_POLYMER_COMPONENT = """
-import { PolymerElement } from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import { PolymerElement, html } from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 export class IronCollapseElement extends PolymerElement {}
 export class IronIconElement extends PolymerElement {
   static get properties() { return { icon: { type: String, value: '' } }; }
