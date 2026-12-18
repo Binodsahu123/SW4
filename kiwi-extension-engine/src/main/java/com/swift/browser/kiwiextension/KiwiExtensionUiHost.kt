@@ -103,6 +103,32 @@ class KiwiExtensionUiHost(
     private fun buildDeveloperPrivateBridgeScript(): String = """
         (function() {
           window.chrome = window.chrome || {};
+          window.chrome.metricsPrivate = window.chrome.metricsPrivate || {
+            recordUserAction() {},
+            recordTime() {},
+            recordSmallCount() {},
+            recordValue() {}
+          };
+          window.addEventListener('error', function(e) {
+            var box = document.getElementById('__kiwi_err_box');
+            if (!box) {
+              box = document.createElement('pre');
+              box.id = '__kiwi_err_box';
+              box.style.cssText = 'position:fixed;bottom:0;left:0;right:0;max-height:40%;overflow:auto;background:#fff0f0;color:#b00020;font-size:11px;padding:8px;margin:0;z-index:99999;border-top:1px solid #b00020;';
+              (document.body || document.documentElement).appendChild(box);
+            }
+            box.textContent += (e.message || e) + '\n';
+          });
+          window.addEventListener('unhandledrejection', function(e) {
+            var box = document.getElementById('__kiwi_err_box');
+            if (!box) {
+              box = document.createElement('pre');
+              box.id = '__kiwi_err_box';
+              box.style.cssText = 'position:fixed;bottom:0;left:0;right:0;max-height:40%;overflow:auto;background:#fff0f0;color:#b00020;font-size:11px;padding:8px;margin:0;z-index:99999;border-top:1px solid #b00020;';
+              (document.body || document.documentElement).appendChild(box);
+            }
+            box.textContent += 'Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason) + '\n';
+          });
           function callNative(method, args) {
             if (!window.KiwiDevPrivateBridge) return Promise.resolve(null);
             const raw = window.KiwiDevPrivateBridge.invoke(method, JSON.stringify(args || []));

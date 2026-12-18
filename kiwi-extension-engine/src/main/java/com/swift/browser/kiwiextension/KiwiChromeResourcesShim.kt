@@ -65,6 +65,16 @@ export function mixinBehaviors(_behaviors, base) { return base; }
 export function flush() {}
 export function microTask(cb) { Promise.resolve().then(cb); }
 export const afterNextRender = (_ctx, cb) => requestAnimationFrame(() => cb && cb());
+export const Debouncer = {
+  debounce(debouncer, _asyncModule, callback) {
+    if (debouncer && debouncer.cancel) debouncer.cancel();
+    const id = setTimeout(() => callback && callback(), 0);
+    return { cancel() { clearTimeout(id); }, isActive() { return true; } };
+  }
+};
+export const timeOut = {
+  after(ms) { return { run(cb) { const id = setTimeout(cb, ms || 0); return () => clearTimeout(id); } }; }
+};
 export class DomRepeatEvent extends CustomEvent {}
 
 function evalExpr(host, scope, expr) {
@@ -298,6 +308,8 @@ if (!customElements.get('paper-tooltip')) customElements.define('paper-tooltip',
 """
 
     private const val CR_SHIM = """
+export const isChromeOS = false;
+export const isMac = false;
 export function addWebUIListener(eventName, callback) {
   window.__kiwiWebUIListeners = window.__kiwiWebUIListeners || {};
   (window.__kiwiWebUIListeners[eventName] = window.__kiwiWebUIListeners[eventName] || []).push(callback);
@@ -353,6 +365,14 @@ export function $(id) { return document.getElementById(id); }
 export function getDeepActiveElement() { return document.activeElement; }
 export function isRTL() { return document.documentElement.dir === 'rtl'; }
 export function hasKeyModifiers(e) { return !!(e.ctrlKey || e.altKey || e.metaKey || e.shiftKey); }
+export function listenOnce(target, eventNames, callback) {
+  const names = Array.isArray(eventNames) ? eventNames : [eventNames];
+  const handler = (e) => {
+    names.forEach(n => target.removeEventListener(n, handler));
+    callback(e);
+  };
+  names.forEach(n => target.addEventListener(n, handler));
+}
 """
 
     private const val ICON_SHIM = """
