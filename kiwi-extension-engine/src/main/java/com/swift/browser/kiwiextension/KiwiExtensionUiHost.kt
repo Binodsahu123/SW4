@@ -58,6 +58,11 @@ class KiwiExtensionUiHost(
             if (assetPath == "kiwi_extensions_ui/extensions.html") {
                 val raw = context.assets.open(assetPath).bufferedReader().use { it.readText() }
                 val patched = raw
+                    .replace("\$i18n{textdirection}", "ltr")
+                    .replace("\$i18n{language}", "en")
+                    .replace("\$i18n{loadTimeClasses}", "in-dev-mode")
+                    .replace("\$i18n{title}", "Extensions")
+                    .replace("class=\"loading ", "class=\"")
                     .replace("<base href=\"chrome://extensions\">", "<base href=\"$VIRTUAL_ORIGIN/ui/kiwi_extensions_ui/\">")
                     .replace("chrome://resources/", "$VIRTUAL_ORIGIN/resources/")
                     .replace("<head>", "<head>\n<script>${buildDeveloperPrivateBridgeScript()}</script>")

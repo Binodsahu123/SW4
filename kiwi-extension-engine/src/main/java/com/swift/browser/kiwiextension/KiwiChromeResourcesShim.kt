@@ -46,8 +46,8 @@ object KiwiChromeResourcesShim {
         WebResourceResponse("text/css", "utf-8", 200, "OK", corsHeaders, ByteArrayInputStream(body.toByteArray()))
 
     private fun buildCss(path: String): String = when {
-        path.endsWith("md_colors.css") -> ":root { --md-background-color: #ffffff; --cr-primary-text-color: #202124; --cr-secondary-text-color: #5f6368; --google-blue-600: #1a73e8; }"
-        else -> "body { font-family: system-ui, -apple-system, Roboto, sans-serif; margin: 0; background: #fff; color: #202124; }"
+        path.endsWith("md_colors.css") -> ":root { --md-background-color: #ffffff; --md-toolbar-color: #ffffff; --md-toolbar-height: 56px; --cr-primary-text-color: #202124; --cr-secondary-text-color: #5f6368; --google-blue-600: #1a73e8; --cr-card-background-color: #ffffff; }"
+        else -> "html, body { font-family: system-ui, -apple-system, Roboto, sans-serif; margin: 0; background: #f8f9fa; color: #202124; height: 100%; overflow: auto; }"
     }
 
     private const val POLYMER_SHIM = """
@@ -66,6 +66,38 @@ export function flush() {}
 export function microTask(cb) { Promise.resolve().then(cb); }
 export const afterNextRender = (_ctx, cb) => requestAnimationFrame(() => cb && cb());
 export class DomRepeatEvent extends CustomEvent {}
+
+function evalExpr(host, scope, expr) {
+  let neg = false;
+  let e = expr.trim();
+  if (e.startsWith('!')) { neg = true; e = e.slice(1).trim(); }
+  const callMatch = e.match(/^(\w+)\(([^)]*)\)$/);
+  let val;
+  if (callMatch) {
+    const fnName = callMatch[1];
+    const argList = callMatch[2].split(',').map(s => s.trim()).filter(Boolean).map(a => {
+      if ((a.startsWith("'") && a.endsWith("'")) || (a.startsWith('"') && a.endsWith('"'))) return a.slice(1, -1);
+      return evalExpr(host, scope, a);
+    });
+    val = typeof host[fnName] === 'function' ? host[fnName].apply(host, argList) : undefined;
+  } else {
+    const parts = e.split('.');
+    val = scope && (parts[0] in scope) ? scope : host;
+    for (const p of parts) {
+      if (val == null) { val = undefined; break; }
+      val = val[p];
+    }
+  }
+  return neg ? !val : val;
+}
+
+function interpolate(host, scope, str) {
+  return str.replace(/(\[\[|\{\{)([^\]\}]+)(\]\]|\}\})/g, (_, _o, expr) => {
+    const v = evalExpr(host, scope, expr);
+    return v === undefined || v === null ? '' : String(v);
+  });
+}
+
 export class PolymerElement extends HTMLElement {
   static get properties() { return {}; }
   static get observers() { return []; }
@@ -81,7 +113,7 @@ export class PolymerElement extends HTMLElement {
       if (!(k in this)) {
         Object.defineProperty(this, k, {
           get: () => this.__props[k],
-          set: (v) => { this.__props[k] = v; this.__renderBindings(); },
+          set: (v) => { this.__props[k] = v; this.__scheduleRender(); },
           configurable: true
         });
       }
@@ -92,9 +124,13 @@ export class PolymerElement extends HTMLElement {
     if (!this.__initialized) {
       this.__initialized = true;
       const tpl = this.constructor.template;
+      const root = this.attachShadow({ mode: 'open' });
       if (tpl && tpl.content) {
-        this.attachShadow({ mode: 'open' }).appendChild(tpl.content.cloneNode(true));
+        root.appendChild(tpl.content.cloneNode(true));
+      } else {
+        root.appendChild(document.createElement('slot'));
       }
+      this.__bindTree(root, {});
       this.ready();
     }
     this.__renderBindings();
@@ -108,16 +144,16 @@ export class PolymerElement extends HTMLElement {
       cur = cur[parts[i]];
     }
     cur[parts[parts.length - 1]] = val;
-    this.__renderBindings();
+    this.__scheduleRender();
   }
-  notifyPath() { this.__renderBindings(); }
+  notifyPath() { this.__scheduleRender(); }
   push(path, item) {
     const arr = this.get(path);
-    if (Array.isArray(arr)) { arr.push(item); this.__renderBindings(); }
+    if (Array.isArray(arr)) { arr.push(item); this.__scheduleRender(); }
   }
   splice(path, idx, del, ...items) {
     const arr = this.get(path);
-    if (Array.isArray(arr)) { arr.splice(idx, del, ...items); this.__renderBindings(); }
+    if (Array.isArray(arr)) { arr.splice(idx, del, ...items); this.__scheduleRender(); }
   }
   get(path) {
     return path.split('.').reduce((o, k) => (o ? o[k] : undefined), this);
@@ -125,13 +161,117 @@ export class PolymerElement extends HTMLElement {
   fire(name, detail) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
-  get $( ) {
+  get $() {
     if (!this.shadowRoot) return {};
     const map = {};
     this.shadowRoot.querySelectorAll('[id]').forEach(el => { map[el.id] = el; });
     return map;
   }
-  __renderBindings() {}
+  __scheduleRender() {
+    if (this.__renderQueued || !this.__initialized) return;
+    this.__renderQueued = true;
+    queueMicrotask(() => {
+      this.__renderQueued = false;
+      this.__renderBindings();
+    });
+  }
+  __bindTree(root, scope) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.nodeValue && (node.nodeValue.includes('[[') || node.nodeValue.includes('{{'))) {
+          node.__tplText = node.nodeValue;
+          node.__scope = scope;
+        }
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        if (node.tagName === 'TEMPLATE') {
+          node.__scope = scope;
+          continue;
+        }
+        const attrs = Array.from(node.attributes || []);
+        for (const attr of attrs) {
+          if (attr.name.startsWith('on-')) {
+            const evName = attr.name.slice(3);
+            const handlerName = attr.value;
+            node.addEventListener(evName, (ev) => {
+              if (scope && Object.keys(scope).length) ev.model = { item: scope.item, index: scope.index };
+              if (typeof this[handlerName] === 'function') this[handlerName](ev);
+            });
+          } else if (attr.value.includes('[[') || attr.value.includes('{{')) {
+            node.__tplAttrs = node.__tplAttrs || [];
+            node.__tplAttrs.push({ name: attr.name, raw: attr.value, scope });
+          }
+        }
+      }
+    }
+  }
+  __renderBindings() {
+    if (!this.shadowRoot) return;
+    // Process dom-if and dom-repeat templates first
+    this.shadowRoot.querySelectorAll('template').forEach(tpl => {
+      const isAttr = tpl.getAttribute('is');
+      const scope = tpl.__scope || {};
+      if (isAttr === 'dom-if') {
+        const condExpr = (tpl.getAttribute('if') || '').replace(/^\[\[|\]\]$|\{\{|\}\}$/g, '');
+        const show = Boolean(evalExpr(this, scope, condExpr));
+        if (!tpl.__container) {
+          tpl.__container = document.createElement('div');
+          tpl.__container.style.display = 'contents';
+          tpl.parentNode.insertBefore(tpl.__container, tpl.nextSibling);
+        }
+        if (show && !tpl.__rendered) {
+          tpl.__rendered = true;
+          tpl.__container.innerHTML = '';
+          const frag = tpl.content.cloneNode(true);
+          this.__bindTree(frag, scope);
+          tpl.__container.appendChild(frag);
+        } else if (!show && tpl.__rendered) {
+          tpl.__rendered = false;
+          tpl.__container.innerHTML = '';
+        }
+      } else if (isAttr === 'dom-repeat') {
+        const itemsExpr = (tpl.getAttribute('items') || '').replace(/^\[\[|\]\]$|\{\{|\}\}$/g, '');
+        const items = evalExpr(this, scope, itemsExpr);
+        if (!tpl.__container) {
+          tpl.__container = document.createElement('div');
+          tpl.__container.style.display = 'contents';
+          tpl.parentNode.insertBefore(tpl.__container, tpl.nextSibling);
+        }
+        tpl.__container.innerHTML = '';
+        if (Array.isArray(items)) {
+          items.forEach((item, index) => {
+            const frag = tpl.content.cloneNode(true);
+            this.__bindTree(frag, { item, index });
+            tpl.__container.appendChild(frag);
+          });
+        }
+      }
+    });
+    // Update bound text & attributes
+    const walker = document.createTreeWalker(this.shadowRoot, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      if (n.nodeType === Node.TEXT_NODE && n.__tplText) {
+        n.nodeValue = interpolate(this, n.__scope || {}, n.__tplText);
+      } else if (n.nodeType === Node.ELEMENT_NODE && n.__tplAttrs) {
+        for (const a of n.__tplAttrs) {
+          const single = a.raw.match(/^(\[\[|\{\{)([^\]\}]+)(\]\]|\}\})$/);
+          const val = single ? evalExpr(this, a.scope || {}, single[2]) : interpolate(this, a.scope || {}, a.raw);
+          const cleanName = a.name.endsWith('$') ? a.name.slice(0, -1) : a.name;
+          if (cleanName === 'hidden' || cleanName === 'disabled' || cleanName === 'checked') {
+            if (val) n.setAttribute(cleanName, ''); else n.removeAttribute(cleanName);
+            n[cleanName] = Boolean(val);
+          } else {
+            const propName = cleanName.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            if (propName in n && typeof n[propName] !== 'function') n[propName] = val;
+            if (val !== undefined && val !== null) n.setAttribute(cleanName, String(val));
+          }
+        }
+      }
+    }
+  }
 }
 """
 
@@ -149,6 +289,12 @@ export class IronSelectorElement extends PolymerElement {}
 export class PaperRippleElement extends PolymerElement {}
 export class PaperSpinnerLiteElement extends PolymerElement {}
 export class PaperTooltipElement extends PolymerElement {}
+if (!customElements.get('iron-collapse')) customElements.define('iron-collapse', IronCollapseElement);
+if (!customElements.get('iron-icon')) customElements.define('iron-icon', IronIconElement);
+if (!customElements.get('iron-selector')) customElements.define('iron-selector', IronSelectorElement);
+if (!customElements.get('paper-ripple')) customElements.define('paper-ripple', PaperRippleElement);
+if (!customElements.get('paper-spinner-lite')) customElements.define('paper-spinner-lite', PaperSpinnerLiteElement);
+if (!customElements.get('paper-tooltip')) customElements.define('paper-tooltip', PaperTooltipElement);
 """
 
     private const val CR_SHIM = """
@@ -176,7 +322,7 @@ export const loadTimeData = {
     showActivityLog: true,
     enableEnhancedSiteControls: false,
     isManaged: false,
-    loadTimeClasses: '',
+    loadTimeClasses: 'in-dev-mode',
   },
   getValue(id) { return this.data_[id]; },
   getString(id) { return String(this.data_[id] ?? id); },
@@ -256,21 +402,89 @@ export function getToastManager() { return inst; }
     private const val CR_TOOLTIP_ICON_SHIM = """
 import { PolymerElement } from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 export class CrTooltipIconElement extends PolymerElement {}
-customElements.define('cr-tooltip-icon', CrTooltipIconElement);
+if (!customElements.get('cr-tooltip-icon')) customElements.define('cr-tooltip-icon', CrTooltipIconElement);
 """
 
     private const val GENERIC_CR_ELEMENT_SHIM = """
-import { PolymerElement } from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-export class CrButtonElement extends PolymerElement {}
-export class CrCheckboxElement extends PolymerElement {}
-export class CrDialogElement extends PolymerElement { showModal() {} close() {} cancel() {} get open() { return false; } }
+import { PolymerElement, html } from 'https://kiwi-extensions.local/resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+export class CrButtonElement extends PolymerElement {
+  static get template() {
+    return html`<style>:host{display:inline-flex;align-items:center;padding:6px 14px;border:1px solid #dadce0;border-radius:6px;background:#fff;color:#1a73e8;font-size:13px;font-weight:500;cursor:pointer;margin:4px;}</style><slot></slot>`;
+  }
+}
+export class CrCheckboxElement extends PolymerElement {
+  static get properties() { return { checked: { type: Boolean, value: false } }; }
+  static get template() {
+    return html`<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" checked="{{checked}}"><slot></slot></label>`;
+  }
+}
+export class CrDialogElement extends PolymerElement {
+  showModal() { this.style.display = 'block'; }
+  close() { this.style.display = 'none'; }
+  cancel() { this.close(); }
+  get open() { return this.style.display !== 'none'; }
+}
 export class CrDrawerElement extends PolymerElement { openDrawer() {} close() {} toggle() {} }
-export class CrInputElement extends PolymerElement { focusInput() {} }
-export class CrToggleElement extends PolymerElement {}
-export class CrToolbarElement extends PolymerElement { getSearchField() { return { getValue: () => '', setValue: () => {} }; } }
-export class CrViewManagerElement extends PolymerElement { switchView() {} }
+export class CrInputElement extends PolymerElement {
+  static get properties() { return { value: { type: String, value: '' } }; }
+  focusInput() {}
+}
+export class CrToggleElement extends PolymerElement {
+  static get properties() { return { checked: { type: Boolean, value: false } }; }
+  static get template() {
+    return html`<input type="checkbox" checked="{{checked}}" style="width:36px;height:20px;cursor:pointer;">`;
+  }
+  connectedCallback() {
+    super.connectedCallback();
+    this.addEventListener('click', () => {
+      this.checked = !this.checked;
+      this.fire('change', this.checked);
+    });
+  }
+}
+export class CrToolbarElement extends PolymerElement {
+  static get properties() { return { pageName: { type: String, value: 'Extensions' } }; }
+  static get template() {
+    return html`<style>:host{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#fff;border-bottom:1px solid #e0e0e0;}</style><strong style="font-size:18px;">[[pageName]]</strong><div style="display:flex;align-items:center;gap:8px;"><slot></slot></div>`;
+  }
+  getSearchField() { return { getValue: () => '', setValue: () => {} }; }
+}
+export class CrViewManagerElement extends PolymerElement {
+  switchView(viewId) {
+    Array.from(this.children).forEach(ch => {
+      ch.style.display = (!viewId || ch.id === viewId) ? 'block' : 'none';
+    });
+  }
+}
 export class CrActionMenuElement extends PolymerElement { showAt() {} close() {} }
 export class CrLazyRenderElement extends PolymerElement { get() { return document.createElement('div'); } }
+export class CrIconButtonElement extends PolymerElement {}
+export class CrLinkRowElement extends PolymerElement {}
+export class CrExpandButtonElement extends PolymerElement {}
+export class CrRadioButtonElement extends PolymerElement {}
+export class CrRadioGroupElement extends PolymerElement {}
 export class ManagedFootnoteElement extends PolymerElement {}
+
+const defs = [
+  ['cr-button', CrButtonElement],
+  ['cr-checkbox', CrCheckboxElement],
+  ['cr-dialog', CrDialogElement],
+  ['cr-drawer', CrDrawerElement],
+  ['cr-input', CrInputElement],
+  ['cr-toggle', CrToggleElement],
+  ['cr-toolbar', CrToolbarElement],
+  ['cr-view-manager', CrViewManagerElement],
+  ['cr-action-menu', CrActionMenuElement],
+  ['cr-lazy-render', CrLazyRenderElement],
+  ['cr-icon-button', CrIconButtonElement],
+  ['cr-link-row', CrLinkRowElement],
+  ['cr-expand-button', CrExpandButtonElement],
+  ['cr-radio-button', CrRadioButtonElement],
+  ['cr-radio-group', CrRadioGroupElement],
+  ['managed-footnote', ManagedFootnoteElement],
+];
+for (const [tag, cls] of defs) {
+  if (!customElements.get(tag)) customElements.define(tag, cls);
+}
 """
 }

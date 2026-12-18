@@ -228,3 +228,5 @@ export class ExtensionsToolbarElement extends ExtensionsToolbarElementBase {
  
 
 customElements.define(ExtensionsToolbarElement.is, ExtensionsToolbarElement);
+
+export const ToolbarDelegate = {};

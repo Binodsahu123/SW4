@@ -353,3 +353,5 @@ export class ExtensionsItemElement extends ExtensionsItemElementBase {
  
 
 customElements.define(ExtensionsItemElement.is, ExtensionsItemElement);
+
+export const ItemDelegate = {};

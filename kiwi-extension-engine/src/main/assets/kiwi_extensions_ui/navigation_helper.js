@@ -229,3 +229,5 @@ export class NavigationHelper {
 }
 
 export const navigation = new NavigationHelper();
+
+export const PageState = {};

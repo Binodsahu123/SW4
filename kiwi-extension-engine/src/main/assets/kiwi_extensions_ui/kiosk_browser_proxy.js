@@ -78,3 +78,11 @@ export class KioskBrowserProxyImpl                              {
 }
 
 let instance                         = null;
+
+export const KioskApp = {};
+
+export const KioskAppSettings = {};
+
+export const KioskBrowserProxy = {};
+
+export const KioskSettings = {};

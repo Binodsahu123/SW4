@@ -387,3 +387,5 @@ export class ExtensionsErrorPageElement extends ExtensionsErrorPageElementBase {
 
 customElements.define(
     ExtensionsErrorPageElement.is, ExtensionsErrorPageElement);
+
+export const ErrorPageDelegate = {};

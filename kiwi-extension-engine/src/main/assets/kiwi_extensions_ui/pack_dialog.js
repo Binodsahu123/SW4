@@ -148,3 +148,5 @@ export class ExtensionsPackDialogElement extends PolymerElement {
 
 customElements.define(
     ExtensionsPackDialogElement.is, ExtensionsPackDialogElement);
+
+export const PackDialogDelegate = {};

@@ -82,3 +82,5 @@ export const SiteSettingsMixin = dedupingMixin(
                                       
                             
  
+
+export const SiteSettingsDelegate = {};

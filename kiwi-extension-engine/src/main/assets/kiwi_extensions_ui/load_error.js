@@ -104,3 +104,5 @@ export class ExtensionsLoadErrorElement extends PolymerElement {
 
 customElements.define(
     ExtensionsLoadErrorElement.is, ExtensionsLoadErrorElement);
+
+export const LoadErrorDelegate = {};

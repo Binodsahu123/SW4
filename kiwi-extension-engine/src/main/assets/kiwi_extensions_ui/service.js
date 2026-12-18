@@ -517,3 +517,5 @@ export class Service                             {
 }
 
 let instance                        = null;
+
+export const ServiceInterface = {};
