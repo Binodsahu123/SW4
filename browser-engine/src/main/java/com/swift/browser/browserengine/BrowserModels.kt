@@ -168,6 +168,8 @@ open class BrowserViewModel(
                         trimmed.startsWith("http://", ignoreCase = true) ||
                             trimmed.startsWith("https://", ignoreCase = true) ||
                             trimmed.startsWith("about:", ignoreCase = true) ||
+                            trimmed.startsWith("kiwi://", ignoreCase = true) ||
+                            trimmed.startsWith("chrome://", ignoreCase = true) ||
                             trimmed.startsWith("swift://", ignoreCase = true) -> trimmed
                         else -> searchEngine.processInput(trimmed)
                     }
@@ -846,6 +848,8 @@ open class BrowserViewModel(
         if (rawUrl.startsWith("file://", ignoreCase = true) ||
             rawUrl.startsWith("content://", ignoreCase = true) ||
             rawUrl.startsWith("swift://", ignoreCase = true) ||
+            rawUrl.startsWith("kiwi://", ignoreCase = true) ||
+            rawUrl.startsWith("chrome://", ignoreCase = true) ||
             rawUrl.startsWith("about:", ignoreCase = true)
         ) {
             addNewTab(rawUrl)
@@ -944,6 +948,8 @@ open class BrowserViewModel(
         val targetUrl = if (urlOrQuery.startsWith("chrome-extension://", ignoreCase = true) ||
             urlOrQuery.startsWith("swift-extension://", ignoreCase = true) ||
             urlOrQuery.startsWith("swift://", ignoreCase = true) ||
+            urlOrQuery.startsWith("kiwi://", ignoreCase = true) ||
+            urlOrQuery.startsWith("chrome://", ignoreCase = true) ||
             urlOrQuery.startsWith("about:", ignoreCase = true) ||
             urlOrQuery.startsWith("devtools://", ignoreCase = true)
         ) {
@@ -1057,6 +1063,8 @@ open class BrowserViewModel(
             trimmed.startsWith("https://", ignoreCase = true) ||
             trimmed.startsWith("about:", ignoreCase = true) ||
             trimmed.startsWith("swift://", ignoreCase = true) ||
+            trimmed.startsWith("kiwi://", ignoreCase = true) ||
+            trimmed.startsWith("chrome://", ignoreCase = true) ||
             trimmed.startsWith("chrome-extension://", ignoreCase = true) ||
             trimmed.startsWith("swift-extension://", ignoreCase = true)
         ) {
@@ -1088,6 +1096,8 @@ open class BrowserViewModel(
             trimmed.startsWith("https://", ignoreCase = true) ||
             trimmed.startsWith("about:", ignoreCase = true) ||
             trimmed.startsWith("swift://", ignoreCase = true) ||
+            trimmed.startsWith("kiwi://", ignoreCase = true) ||
+            trimmed.startsWith("chrome://", ignoreCase = true) ||
             trimmed.startsWith("chrome-extension://", ignoreCase = true) ||
             trimmed.startsWith("swift-extension://", ignoreCase = true)
         ) {

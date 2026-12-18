@@ -144,6 +144,13 @@ class KiwiExtensionUiHost(
             var mgr = document.querySelector('extensions-manager');
             if (!mgr || !mgr.shadowRoot) {
               showErr('Diag: extensions-manager shadowRoot missing (defined=' + Boolean(customElements.get('extensions-manager')) + ')');
+              return;
+            }
+            var tb = mgr.shadowRoot.querySelector('extensions-toolbar');
+            var list = mgr.shadowRoot.querySelector('extensions-item-list');
+            var h = mgr.getBoundingClientRect ? mgr.getBoundingClientRect().height : -1;
+            if (h < 10 || !tb || !tb.shadowRoot || (list && list.hasAttribute('hidden'))) {
+              showErr('Diag: h=' + h + ' tb=' + Boolean(tb && tb.shadowRoot) + ' listHidden=' + Boolean(list && list.hasAttribute('hidden')) + ' didInit=' + Boolean(mgr.didInitPage_));
             }
           }, 1500);
           function callNative(method, args) {
