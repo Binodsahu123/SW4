@@ -586,7 +586,7 @@ export class CrLazyRenderElement extends PolymerElement {
       if (host && typeof host.__bindTree === 'function') {
         host.__bindTree(frag, {});
       }
-      this.parentNode.insertBefore(frag, this.nextSibling);
+      this.appendChild(frag);
       if (host && typeof host.__renderBindings === 'function') host.__renderBindings();
       this.__stamped = first;
       return first;
