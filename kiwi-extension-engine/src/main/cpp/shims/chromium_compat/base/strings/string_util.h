@@ -163,4 +163,20 @@ inline const std::string& EmptyString() {
 
 enum TrimPositions { TRIM_NONE = 0, TRIM_LEADING = 1 << 0, TRIM_TRAILING = 1 << 1, TRIM_ALL = TRIM_LEADING | TRIM_TRAILING };
 
+inline TrimPositions TrimWhitespaceASCII(StringPiece input,
+                                         TrimPositions positions,
+                                         std::string* output) {
+  size_t start = 0;
+  size_t end = input.size();
+  auto is_ws = [](unsigned char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v'; };
+  if (positions & TRIM_LEADING) {
+    while (start < end && is_ws(static_cast<unsigned char>(input[start]))) ++start;
+  }
+  if (positions & TRIM_TRAILING) {
+    while (end > start && is_ws(static_cast<unsigned char>(input[end - 1]))) --end;
+  }
+  if (output) output->assign(input.data() + start, end - start);
+  return positions;
+}
+
 }  // namespace base

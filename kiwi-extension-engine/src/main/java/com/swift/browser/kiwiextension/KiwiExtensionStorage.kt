@@ -128,4 +128,17 @@ class KiwiExtensionStorage(private val context: Context) {
         }
         file.writeText(all.toString())
     }
+
+    fun removeStorageValues(extensionId: String, area: String, keys: List<String>) {
+        val file = File(rootDir, "storage_${extensionId}_${area}.json")
+        if (!file.exists()) return
+        val all = runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject())
+        for (k in keys) all.remove(k)
+        file.writeText(all.toString())
+    }
+
+    fun clearStorageValues(extensionId: String, area: String) {
+        val file = File(rootDir, "storage_${extensionId}_${area}.json")
+        if (file.exists()) file.delete()
+    }
 }
