@@ -16,11 +16,9 @@ add_library(kiwi_extension_core SHARED
     kiwi_extension_core_jni.cpp
     kiwi_installer_core.cpp
     kiwi_api_router.cpp
-    upstream/extensions/browser/extension_registry.cc
     upstream/extensions/common/constants.cc
     upstream/extensions/common/error_utils.cc
     upstream/extensions/common/extension_resource.cc
-    upstream/extensions/common/extension_set.cc
     upstream/extensions/common/extension_urls.cc
     upstream/extensions/common/hashed_extension_id.cc
     upstream/extensions/common/manifest_constants.cc
