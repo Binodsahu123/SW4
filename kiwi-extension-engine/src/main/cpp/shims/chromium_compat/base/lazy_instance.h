@@ -15,6 +15,7 @@ class LazyInstance {
   }
   T* Pointer() { return &Get(); }
   typedef LazyInstance<T, Traits> Leaky;
+  typedef LazyInstance<T, Traits> DestructorAtExit;
 };
 }  // namespace base
 #define LAZY_INSTANCE_INITIALIZER {}
