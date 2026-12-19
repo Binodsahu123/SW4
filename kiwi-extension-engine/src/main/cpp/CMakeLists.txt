@@ -24,12 +24,6 @@ add_library(kiwi_extension_core SHARED
     upstream/extensions/common/extension_urls.cc
     upstream/extensions/common/hashed_extension_id.cc
     upstream/extensions/common/manifest_constants.cc
-    upstream/extensions/common/manifest_handlers/csp_info.cc
-    upstream/extensions/common/manifest_handlers/default_locale_handler.cc
-    upstream/extensions/common/manifest_handlers/incognito_info.cc
-    upstream/extensions/common/manifest_handlers/options_page_info.cc
-    upstream/extensions/common/manifest_handlers/sandboxed_page_info.cc
-    upstream/extensions/common/manifest_handlers/web_accessible_resources_info.cc
     upstream/extensions/common/switches.cc
     upstream/extensions/common/url_pattern.cc
     upstream/extensions/common/url_pattern_set.cc
