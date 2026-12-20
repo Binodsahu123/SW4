@@ -1008,6 +1008,7 @@ class ExtensionEngineImpl(
         if (effectiveParsed.isEnabled) {
             quarantinedExtensions.remove(effectiveParsed.id)
             v8Backend.clearQuarantine(effectiveParsed.id)
+            mv3LifecyclePolicy.reset(effectiveParsed.id)
             ExtensionInstallPolicy.clearQuarantineReason(context, effectiveParsed.id)
             ExtensionInstallPolicy.clearWorkerCrashCount(context, effectiveParsed.id)
             recentInstallOrEnableTimestamps[effectiveParsed.id] = System.currentTimeMillis()
