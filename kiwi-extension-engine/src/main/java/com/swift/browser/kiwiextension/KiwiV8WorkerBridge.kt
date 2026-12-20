@@ -299,7 +299,7 @@ class KiwiV8WorkerBridge(
                 val opts = args.optJSONObject(0) ?: JSONObject()
                 val text = opts.optString("text", "")
                 val maxResults = opts.optInt("maxResults", 50).coerceIn(1, 200)
-                val items = runBlocking { api.searchHistory(text, maxResults) }
+                val items = runBlocking { api.queryHistory(text, maxResults) }
                 JSONArray().apply {
                     items.forEach { h ->
                         put(JSONObject().apply {
@@ -314,11 +314,17 @@ class KiwiV8WorkerBridge(
             }
             "deleteUrl" -> {
                 val url = args.optJSONObject(0)?.optString("url", "").orEmpty()
-                if (url.isNotBlank()) runBlocking { api.deleteUrl(url) }
+                if (url.isNotBlank()) {
+                    runBlocking {
+                        api.queryHistory(url, 100)
+                            .filter { it.url == url }
+                            .forEach { api.deleteHistoryItem(it.id) }
+                    }
+                }
                 "{}"
             }
             "deleteAll" -> {
-                runBlocking { api.clearHistory() }
+                runBlocking { api.clearAllHistory() }
                 "{}"
             }
             else -> errorJson("NOT_IMPLEMENTED", "history.$op is not implemented")
