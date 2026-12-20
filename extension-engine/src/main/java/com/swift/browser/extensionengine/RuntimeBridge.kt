@@ -946,11 +946,15 @@ class RuntimeBridge(
                 }
             }
             else -> {
-                val result = jsRouter.handleCall(sender, api, args, isPrivate, privateSessionId)
-                if (result != null) {
-                    sendSuccessResponse(callbackId, result)
-                } else {
-                    sendSuccessResponse(callbackId, JSONObject().put("status", "success"))
+                try {
+                    val result = jsRouter.handleCall(sender, api, args, isPrivate, privateSessionId)
+                    if (result != null) {
+                        sendSuccessResponse(callbackId, result)
+                    } else {
+                        sendSuccessResponse(callbackId, JSONObject.NULL)
+                    }
+                } catch (e: Throwable) {
+                    sendErrorResponse(callbackId, ApiErrorFormatter.toChromeError(api, e))
                 }
             }
         }

@@ -60,7 +60,13 @@ class V8ServiceWorkerBackend(
     private val remoteClientHolder by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         val client = RemoteV8WorkerClient(context, V8RuntimeConfig())
         client.onHostApiCall = { extensionId, generationId, apiName, requestId, payloadJson ->
-            handleHostApiCall(extensionId, generationId, apiName, requestId, payloadJson)
+            runCatching {
+                handleHostApiCall(extensionId, generationId, apiName, requestId, payloadJson)
+            }.onFailure { err ->
+                Log.e(TAG, "Uncaught error handling host API call ext=$extensionId api=$apiName req=$requestId", err)
+                recordApiDiagnostic(extensionId, apiName, requestId, generationId, false, err.message ?: err.javaClass.simpleName)
+                resolveHostCall(extensionId, generationId, requestId, "", err.message ?: "HOST_API_ERROR")
+            }
         }
         client.onConsoleLog = { extensionId, _, level, message ->
             recordWorkerConsoleEvent(extensionId, level, message)
@@ -89,7 +95,13 @@ class V8ServiceWorkerBackend(
     private val v8RuntimeHolder by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         val rt = v8RuntimeProvider()
         rt.workerManager.onHostApiCall = { extensionId, generationId, apiName, requestId, payloadJson ->
-            handleHostApiCall(extensionId, generationId, apiName, requestId, payloadJson)
+            runCatching {
+                handleHostApiCall(extensionId, generationId, apiName, requestId, payloadJson)
+            }.onFailure { err ->
+                Log.e(TAG, "Uncaught error handling local V8 host API call ext=$extensionId api=$apiName req=$requestId", err)
+                recordApiDiagnostic(extensionId, apiName, requestId, generationId, false, err.message ?: err.javaClass.simpleName)
+                resolveHostCall(extensionId, generationId, requestId, "", err.message ?: "HOST_API_ERROR")
+            }
         }
         rt.workerManager.onConsoleLog = { extensionId, _, level, message ->
             recordWorkerConsoleEvent(extensionId, level, message)
@@ -1281,21 +1293,26 @@ class V8ServiceWorkerBackend(
             return
         }
 
-        // 3. Port connections
+        // 3. Port connections (dispatched off Binder thread so IPC/listener work never stalls)
         if (apiName == "runtime.portConnect") {
             val targetId = args.optString(0)
             val channelId = args.optString(1)
             val portName = args.optString(2)
-            portManager?.connect(
-                extensionId = targetId,
-                channelId = channelId,
-                portName = portName,
-                senderId = extensionId,
-                targetContextType = ExtensionContextType.SERVICE_WORKER
-            )
-            val worker = serviceWorkerRegistry?.getWorker(extensionId)
-            worker?.addKeepalive("PORT_CONNECTION", channelId)
-            resolveHostCall(extensionId, generationId, requestId, "{\"status\":\"ok\"}", "")
+            backendScope.launch {
+                runCatching {
+                    portManager?.connect(
+                        extensionId = targetId,
+                        channelId = channelId,
+                        portName = portName,
+                        senderId = extensionId,
+                        targetContextType = ExtensionContextType.SERVICE_WORKER
+                    )
+                    serviceWorkerRegistry?.getWorker(extensionId)?.addKeepalive("PORT_CONNECTION", channelId)
+                    resolveHostCall(extensionId, generationId, requestId, "{\"status\":\"ok\"}", "")
+                }.onFailure { err ->
+                    resolveHostCall(extensionId, generationId, requestId, "", err.message ?: "PORT_CONNECT_FAILED")
+                }
+            }
             return
         }
 
@@ -1306,17 +1323,28 @@ class V8ServiceWorkerBackend(
                 is JSONObject -> rawMsg
                 else -> JSONObject().put("__is_wrapped__", true).put("value", rawMsg)
             }
-            portManager?.postMessage(channelId, messageObj, senderExtensionId = extensionId)
-            resolveHostCall(extensionId, generationId, requestId, "{\"status\":\"ok\"}", "")
+            backendScope.launch {
+                runCatching {
+                    portManager?.postMessage(channelId, messageObj, senderExtensionId = extensionId)
+                    resolveHostCall(extensionId, generationId, requestId, "{\"status\":\"ok\"}", "")
+                }.onFailure { err ->
+                    resolveHostCall(extensionId, generationId, requestId, "", err.message ?: "PORT_POST_FAILED")
+                }
+            }
             return
         }
 
         if (apiName == "runtime.portDisconnect") {
             val channelId = args.optString(0)
-            portManager?.disconnect(channelId, senderExtensionId = extensionId)
-            val worker = serviceWorkerRegistry?.getWorker(extensionId)
-            worker?.removeKeepalive(channelId)
-            resolveHostCall(extensionId, generationId, requestId, "{\"status\":\"ok\"}", "")
+            backendScope.launch {
+                runCatching {
+                    portManager?.disconnect(channelId, senderExtensionId = extensionId)
+                    serviceWorkerRegistry?.getWorker(extensionId)?.removeKeepalive(channelId)
+                    resolveHostCall(extensionId, generationId, requestId, "{\"status\":\"ok\"}", "")
+                }.onFailure { err ->
+                    resolveHostCall(extensionId, generationId, requestId, "", err.message ?: "PORT_DISCONNECT_FAILED")
+                }
+            }
             return
         }
 
@@ -1713,8 +1741,14 @@ class V8ServiceWorkerBackend(
                 put("__senderExtensionId__", extensionId)
                 put("__payload__", message)
             }
-            bus.broadcastMessage(bridge.buildSender(extensionId), envelope, null)
-            resolveHostCall(extensionId, generationId, requestId, "{\"status\":\"sent\"}", "")
+            backendScope.launch {
+                runCatching {
+                    bus.broadcastMessage(bridge.buildSender(extensionId), envelope, null)
+                    resolveHostCall(extensionId, generationId, requestId, "{\"status\":\"sent\"}", "")
+                }.onFailure { err ->
+                    resolveHostCall(extensionId, generationId, requestId, "", err.message ?: "POST_MESSAGE_FAILED")
+                }
+            }
             return
         }
 
@@ -1723,40 +1757,47 @@ class V8ServiceWorkerBackend(
             val targetExtId = args.optString(0, extensionId).ifBlank { extensionId }
             val rawMsg = if (args.length() > 1) args.opt(1) else args.opt(0)
             val message = if (rawMsg is JSONObject) rawMsg else JSONObject().put("__is_wrapped__", true).put("value", rawMsg)
-            val router = messageRouter
-            if (router != null) {
-                router.handleSendMessage(
-                    sender = sender,
-                    targetExtensionId = targetExtId,
-                    payload = message,
-                    callbackId = requestId,
-                    expectsResponse = true
-                ) { response, error ->
-                    if (error != null) {
-                        resolveHostCall(extensionId, generationId, requestId, "", error)
-                    } else {
-                        val json = when (response) {
-                            is JSONObject, is JSONArray -> response.toString()
-                            null -> "null"
-                            is String -> JSONObject.quote(response)
-                            is Number, is Boolean -> response.toString()
-                            else -> JSONObject.wrap(response)?.toString() ?: "null"
+            backendScope.launch {
+                runCatching {
+                    val router = messageRouter
+                    if (router != null) {
+                        router.handleSendMessage(
+                            sender = sender,
+                            targetExtensionId = targetExtId,
+                            payload = message,
+                            callbackId = requestId,
+                            expectsResponse = true
+                        ) { response, error ->
+                            if (error != null) {
+                                resolveHostCall(extensionId, generationId, requestId, "", error)
+                            } else {
+                                val json = when (response) {
+                                    is JSONObject, is JSONArray -> response.toString()
+                                    null -> "null"
+                                    is String -> JSONObject.quote(response)
+                                    is Number, is Boolean -> response.toString()
+                                    else -> JSONObject.wrap(response)?.toString() ?: "null"
+                                }
+                                resolveHostCall(extensionId, generationId, requestId, json, "")
+                            }
                         }
-                        resolveHostCall(extensionId, generationId, requestId, json, "")
+                    } else {
+                        val bus = messageBus
+                        if (bus == null) {
+                            resolveHostCall(extensionId, generationId, requestId, "", "MESSAGE_ROUTER_AND_MESSAGE_BUS_UNAVAILABLE")
+                        } else {
+                            // The responder's extension ID is supplied by MessageBus; retain the
+                            // original caller so onResponseReceived resolves the correct V8 worker.
+                            pendingMessageBusResponses[requestId] = PendingMessageBusResponse(extensionId, generationId)
+                            // Do not resolve with null here. MessageBus responses arrive through
+                            // onResponseReceived(callbackId), which completes this same request.
+                            // The ServiceWorkerRegistry timeout rejects it if no listener responds.
+                            bus.broadcastMessage(sender, message, requestId)
+                        }
                     }
-                }
-            } else {
-                val bus = messageBus
-                if (bus == null) {
-                    resolveHostCall(extensionId, generationId, requestId, "", "MESSAGE_ROUTER_AND_MESSAGE_BUS_UNAVAILABLE")
-                } else {
-                    // The responder's extension ID is supplied by MessageBus; retain the
-                    // original caller so onResponseReceived resolves the correct V8 worker.
-                    pendingMessageBusResponses[requestId] = PendingMessageBusResponse(extensionId, generationId)
-                    // Do not resolve with null here. MessageBus responses arrive through
-                    // onResponseReceived(callbackId), which completes this same request.
-                    // The ServiceWorkerRegistry timeout rejects it if no listener responds.
-                    bus.broadcastMessage(sender, message, requestId)
+                }.onFailure { err ->
+                    pendingMessageBusResponses.remove(requestId)
+                    resolveHostCall(extensionId, generationId, requestId, "", err.message ?: "SEND_MESSAGE_FAILED")
                 }
             }
             return
@@ -1774,13 +1815,7 @@ class V8ServiceWorkerBackend(
                         privateSessionId = sender.privateSessionId,
                         browserDelegate = bridge.delegate
                     )
-                    val resultJson = when (result) {
-                        is JSONObject, is JSONArray -> result.toString()
-                        null -> "null"
-                        is String -> JSONObject.quote(result)
-                        is Number, is Boolean -> result.toString()
-                        else -> JSONObject.wrap(result)?.toString() ?: "null"
-                    }
+                    val resultJson = ApiErrorFormatter.serializeResult(result)
                     resolveHostCall(
                         extensionId = extensionId,
                         generationId = generationId,
@@ -1789,16 +1824,14 @@ class V8ServiceWorkerBackend(
                         errorMsg = ""
                     )
                 } catch (e: Throwable) {
+                    val chromeError = ApiErrorFormatter.toChromeError(apiName, e)
+                    Log.w(TAG, "Host API call failed: ext=$extensionId api=$apiName code=${ApiErrorFormatter.errorCodeFor(e)} error=$chromeError", e)
                     resolveHostCall(
                         extensionId = extensionId,
                         generationId = generationId,
                         requestId = requestId,
                         resultJson = "",
-                        errorMsg = buildString {
-                            append(e.javaClass.simpleName).append(": ")
-                            append(e.message ?: "Host API call failed")
-                            append("\n").append(e.stackTraceToString())
-                        }
+                        errorMsg = chromeError
                     )
                 }
             }

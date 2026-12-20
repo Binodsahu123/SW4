@@ -141,6 +141,22 @@ class ExtensionJsBridgeRouter(
         if (reqClean == "sidepanel" && ext.sidePanelPath.isNotBlank()) return
         if (reqClean == "action" && (ext.actionSpec.hasAction || ext.popupPath.isNotBlank() || ext.actionPopup.isNotBlank())) return
 
+        if (reqClean == "webrequest") {
+            val wrPerms = listOf("webRequest", "webRequestBlocking", "webRequestAuthProvider")
+            if (wrPerms.any { permissionAdapter.hasApiPermission(extensionId, it) }) return
+            val manifestPerms = runCatching {
+                val manifest = JSONObject(ext.manifestJson)
+                val pArr = manifest.optJSONArray("permissions")
+                buildList {
+                    if (pArr != null) {
+                        for (i in 0 until pArr.length()) add(pArr.optString(i, ""))
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (manifestPerms.any { perm -> wrPerms.any { perm.equals(it, ignoreCase = true) } }) return
+            throw SecurityException("SecurityError: Extension does not have 'webRequest' permission in manifest.")
+        }
+
         if (reqClean == "declarativenetrequest") {
             val dnrPerms = listOf(
                 "declarativeNetRequest",
@@ -214,12 +230,9 @@ class ExtensionJsBridgeRouter(
             api.startsWith("storage.") -> {
                 validateStorageRoute(api)
                 verifyApiPermission(extId, "storage")
-                val rawArea = args.optString(0, "")
-                val knownAreas = setOf("local", "sync", "session", "managed")
-                val hasExplicitArea = rawArea in knownAreas
-                val areaFromApi = api.removePrefix("storage.").substringBefore('.').takeIf { it in knownAreas } ?: "local"
-                val area = if (hasExplicitArea) rawArea else areaFromApi
-                val argIdx = if (hasExplicitArea) 1 else 0
+                val route = ApiArgNormalizer.resolveStorageRoute(api, args)
+                val area = route.area
+                val argIdx = route.payloadIndex
                 when {
                     api.endsWith(".get") -> storageBackend.get(extId, area, args.opt(argIdx), isPrivate, privateSessionId)
                     api.endsWith(".set") -> {
@@ -228,14 +241,7 @@ class ExtensionJsBridgeRouter(
                         null
                     }
                     api.endsWith(".remove") -> {
-                        val keysArray = args.optJSONArray(argIdx)
-                        val keysList = mutableListOf<String>()
-                        if (keysArray != null) {
-                            for (i in 0 until keysArray.length()) keysList.add(keysArray.getString(i))
-                        } else {
-                            val singleKey = args.optString(argIdx, "")
-                            if (singleKey.isNotBlank()) keysList.add(singleKey)
-                        }
+                        val keysList = ApiArgNormalizer.toStringList(args.opt(argIdx))
                         storageBackend.remove(extId, area, keysList, isPrivate, privateSessionId)
                         null
                     }
@@ -244,13 +250,13 @@ class ExtensionJsBridgeRouter(
                         null
                     }
                     api.endsWith(".getBytesInUse") -> {
-                        storageBackend.getBytesInUse(extId, area, args.opt(1), isPrivate, privateSessionId)
+                        storageBackend.getBytesInUse(extId, area, args.opt(argIdx), isPrivate, privateSessionId)
                     }
                     api.endsWith(".getKeys") -> {
                         JSONArray(storageBackend.getKeys(extId, area, isPrivate, privateSessionId))
                     }
                     api.endsWith(".setAccessLevel") -> {
-                        val level = args.optString(1, "TRUSTED_AND_UNTRUSTED_CONTEXTS")
+                        val level = args.optString(argIdx, "TRUSTED_AND_UNTRUSTED_CONTEXTS")
                         storageBackend.setAccessLevel(extId, area, level)
                         null
                     }
@@ -412,9 +418,8 @@ class ExtensionJsBridgeRouter(
                 }
             }
             api == "tabs.captureVisibleTab" -> {
-                val windowId = args.optInt(0, -1)
-                val options = args.optJSONObject(1) ?: JSONObject()
-                tabsAdapter.captureVisibleTab(sender, windowId, options)
+                val captureArgs = ApiArgNormalizer.resolveCaptureVisibleTabArgs(args)
+                tabsAdapter.captureVisibleTab(sender, captureArgs.windowId, captureArgs.options)
             }
             api == "tabs.goBack" -> {
                 if (!tabsAdapter.goBack(sender, args.opt(0))) throw IllegalStateException("The target tab has no back history entry")
@@ -426,10 +431,10 @@ class ExtensionJsBridgeRouter(
             }
 
             // Windows API
-            api == "windows.get" -> windowsAdapter.getWindow(sender, args.optInt(0, 1), args.optBoolean(1, false))
-            api == "windows.getCurrent" -> windowsAdapter.getCurrentWindow(sender, args.optBoolean(0, false))
-            api == "windows.getLastFocused" -> windowsAdapter.getLastFocusedWindow(sender, args.optBoolean(0, false))
-            api == "windows.getAll" -> windowsAdapter.getAllWindows(sender, args.optBoolean(0, false))
+            api == "windows.get" -> windowsAdapter.getWindow(sender, args.optInt(0, 1), ApiArgNormalizer.resolveWindowPopulate(args, 1))
+            api == "windows.getCurrent" -> windowsAdapter.getCurrentWindow(sender, ApiArgNormalizer.resolveWindowPopulate(args, 0))
+            api == "windows.getLastFocused" -> windowsAdapter.getLastFocusedWindow(sender, ApiArgNormalizer.resolveWindowPopulate(args, 0))
+            api == "windows.getAll" -> windowsAdapter.getAllWindows(sender, ApiArgNormalizer.resolveWindowPopulate(args, 0))
             api == "windows.create" -> windowsAdapter.createWindow(sender, args.optJSONObject(0) ?: JSONObject())
             api == "windows.update" -> windowsAdapter.updateWindow(sender, args.optInt(0, 1), args.optJSONObject(1) ?: JSONObject())
             api == "windows.remove" -> {
@@ -492,7 +497,7 @@ class ExtensionJsBridgeRouter(
                     api.endsWith(".insertCSS") -> scriptingAdapter.insertCSS(sender, args.optJSONObject(0) ?: JSONObject(), activeDelegate, activeContext)
                     api.endsWith(".removeCSS") -> scriptingAdapter.removeCSS(sender, args.optJSONObject(0) ?: JSONObject(), activeDelegate, activeContext)
                     api.endsWith(".registerContentScripts") -> scriptingAdapter.registerContentScripts(sender, args.optJSONArray(0) ?: JSONArray())
-                    api.endsWith(".unregisterContentScripts") -> scriptingAdapter.unregisterContentScripts(sender, if (args.opt(0) is JSONArray) args.optJSONArray(0) else null)
+                    api.endsWith(".unregisterContentScripts") -> scriptingAdapter.unregisterContentScripts(sender, ApiArgNormalizer.resolveUnregisterScriptIds(args))
                     api.endsWith(".updateContentScripts") -> scriptingAdapter.updateContentScripts(sender, args.optJSONArray(0) ?: JSONArray())
                     api.endsWith(".getRegisteredContentScripts") -> scriptingAdapter.getRegisteredContentScripts(sender)
                     else -> throw IllegalArgumentException("Unsupported scripting API: $api")
@@ -576,12 +581,7 @@ class ExtensionJsBridgeRouter(
             // DeclarativeNetRequest API
             api.startsWith("declarativeNetRequest.") -> {
                 requireDirectNamespaceMethod(api, "declarativeNetRequest")
-                val hasDnrPerm = permissionAdapter.hasApiPermission(extId, "declarativeNetRequest", sender.isPrivate) ||
-                    permissionAdapter.hasApiPermission(extId, "declarativeNetRequestWithHostAccess", sender.isPrivate) ||
-                    permissionAdapter.hasApiPermission(extId, "declarativeNetRequestFeedback", sender.isPrivate)
-                if (!hasDnrPerm) {
-                    throw SecurityException("Missing declarativeNetRequest permission for $extId")
-                }
+                verifyApiPermission(extId, "declarativeNetRequest")
                 when {
                     api.endsWith(".updateDynamicRules") -> dnrAdapter.updateDynamicRules(sender, args.optJSONObject(0) ?: JSONObject())
                     api.endsWith(".getDynamicRules") -> dnrAdapter.getDynamicRules(sender)
@@ -693,9 +693,9 @@ class ExtensionJsBridgeRouter(
                     api.endsWith(".getBadgeTextColor") -> actionAdapter.getBadgeTextColor(sender, args.optJSONObject(0) ?: JSONObject())
                     api.endsWith(".isEnabled") -> actionAdapter.isEnabled(sender, args.optJSONObject(0) ?: JSONObject())
                     api.endsWith(".getUserSettings") -> actionAdapter.getUserSettings(sender)
-                    api.endsWith(".enable") -> actionAdapter.enable(sender, args.optJSONObject(0) ?: JSONObject())
-                    api.endsWith(".disable") -> actionAdapter.disable(sender, args.optJSONObject(0) ?: JSONObject())
-                    api.endsWith(".openPopup") -> actionAdapter.openPopup(sender, args.optJSONObject(0) ?: JSONObject(), browserDelegate)
+                    api.endsWith(".enable") -> actionAdapter.enable(sender, ApiArgNormalizer.resolveTabIdDetails(args))
+                    api.endsWith(".disable") -> actionAdapter.disable(sender, ApiArgNormalizer.resolveTabIdDetails(args))
+                    api.endsWith(".openPopup") -> actionAdapter.openPopup(sender, args.optJSONObject(0) ?: JSONObject(), browserDelegate ?: delegate)
                     else -> throw IllegalArgumentException("Unsupported action API: $api")
                 }
             }
@@ -703,6 +703,7 @@ class ExtensionJsBridgeRouter(
             // ContextMenus API
             api.startsWith("contextMenus.") -> {
                 requireDirectNamespaceMethod(api, "contextMenus")
+                verifyApiPermission(extId, "contextMenus")
                 when {
                     api.endsWith(".create") -> contextMenusAdapter.create(sender, args.optJSONObject(0) ?: JSONObject())
                     api.endsWith(".update") -> contextMenusAdapter.update(sender, args.optString(0, ""), args.optJSONObject(1) ?: JSONObject())
@@ -792,7 +793,10 @@ class ExtensionJsBridgeRouter(
                 requireDirectNamespaceMethod(api, "alarms")
                 verifyApiPermission(extId, "alarms")
                 when {
-                    api.endsWith(".create") -> alarmsAdapter.create(sender, args.optString(0, ""), args.optJSONObject(1) ?: JSONObject())
+                    api.endsWith(".create") -> {
+                        val alarmArgs = ApiArgNormalizer.resolveAlarmCreateArgs(args)
+                        alarmsAdapter.create(sender, alarmArgs.name, alarmArgs.info)
+                    }
                     api.endsWith(".get") -> alarmsAdapter.get(sender, args.optString(0, ""))
                     api.endsWith(".getAll") -> alarmsAdapter.getAll(sender)
                     api.endsWith(".clear") -> alarmsAdapter.clear(sender, args.optString(0, ""))
@@ -901,8 +905,9 @@ class ExtensionJsBridgeRouter(
                 val activeContext = context ?: throw IllegalStateException("Context required to persist runtime.setUninstallURL")
                 if (uninstallUrl.isNotEmpty()) {
                     val parsedUrl = android.net.Uri.parse(uninstallUrl)
-                    if (!parsedUrl.scheme.equals("https", ignoreCase = true) || parsedUrl.host.isNullOrBlank()) {
-                        throw IllegalArgumentException("runtime.setUninstallURL requires a valid HTTPS URL")
+                    val scheme = parsedUrl.scheme?.lowercase().orEmpty()
+                    if ((scheme != "https" && scheme != "http") || parsedUrl.host.isNullOrBlank()) {
+                        throw IllegalArgumentException("runtime.setUninstallURL requires a valid HTTP(S) URL")
                     }
                     if (parsedUrl.userInfo != null) throw IllegalArgumentException("runtime.setUninstallURL must not contain user-info")
                 }
@@ -1014,6 +1019,9 @@ class ExtensionJsBridgeRouter(
             // Identity API: real OAuth redirect interception and token management
             api.startsWith("identity.") -> {
                 requireDirectNamespaceMethod(api, "identity")
+                if (!api.endsWith(".getRedirectURL")) {
+                    verifyApiPermission(extId, "identity")
+                }
                 when {
                     api.endsWith(".getRedirectURL") -> resolvedIdentityAdapter.getRedirectURL(sender, args.optString(0, null))
                     api.endsWith(".getAuthToken") -> resolvedIdentityAdapter.getAuthToken(sender, args.optJSONObject(0), browserDelegate ?: delegate)
@@ -1041,6 +1049,7 @@ class ExtensionJsBridgeRouter(
 
             // WebRequest Auth Provider resolution from MV3 Service Worker onAuthRequired listeners
             api == "webRequest.resolveAuthRequired" -> {
+                verifyApiPermission(extId, "webRequest")
                 val payload = args.optJSONObject(0) ?: JSONObject()
                 val authRequestId = payload.optString("authRequestId", "")
                 val response = payload.optJSONObject("response")
@@ -1096,9 +1105,10 @@ class ExtensionJsBridgeRouter(
                 if (api !in setOf("browsingData.remove", "browsingData.removeHistory", "browsingData.removeDownloads", "browsingData.removeCookies", "browsingData.removeCache", "browsingData.settings")) {
                     throw UnsupportedOperationException("Unsupported browsingData API route: $api")
                 }
+                verifyApiPermission(extId, "browsingData")
                 val bda = browsingDataAdapter ?: throw UnsupportedOperationException("browsingData backend is not registered")
                 when {
-                    api == "browsingData.remove" -> { bda.remove(sender, args.optJSONObject(0) ?: JSONObject()); null }
+                    api == "browsingData.remove" -> { bda.remove(sender, ApiArgNormalizer.resolveBrowsingDataRemoveArgs(args)); null }
                     api == "browsingData.removeHistory" -> { bda.removeHistory(sender, args.optJSONObject(0) ?: JSONObject()); null }
                     api == "browsingData.removeDownloads" -> { bda.removeDownloads(sender, args.optJSONObject(0) ?: JSONObject()); null }
                     api == "browsingData.removeCookies" -> { bda.removeCookies(sender, args.optJSONObject(0) ?: JSONObject()); null }
@@ -1123,6 +1133,7 @@ class ExtensionJsBridgeRouter(
 
             // Chrome Debugger API
             api.startsWith("debugger.") -> {
+                verifyApiPermission(extId, "debugger")
                 resolvedDebuggerAdapter.handleBridgeCall(sender, api, args)
             }
 
@@ -1155,6 +1166,7 @@ class ExtensionJsBridgeRouter(
             }
 
             // Extension / Permissions Queries
+            api == "extension.getURL" -> buildCanonicalExtensionUrl(extId, args.optString(0, ""))
             api == "extension.isAllowedIncognitoAccess" -> permissionAdapter.isAllowedInPrivate(extId)
             api == "extension.isAllowedFileSchemeAccess" -> permissionAdapter.isAllowedFileSchemeAccess(extId)
 

@@ -270,7 +270,8 @@ class RemoteV8WorkerClient(
 
         // Attribute native crash to newly-starting extension(s) if a startup was in flight,
         // otherwise attribute to active workers running inside the died :v8worker process.
-        if (recordInCircuitBreaker) {
+        // Never trip the circuit breaker on an idle/unoccupied process disconnect.
+        if (recordInCircuitBreaker && (startingExtensionIds.isNotEmpty() || affectedWorkers.isNotEmpty())) {
             val crashTargets = if (startingExtensionIds.isNotEmpty()) startingExtensionIds else affectedWorkers.keys
             for (extId in crashTargets) {
                 val quarantined = crashCircuitBreaker.recordCrash(extId)
