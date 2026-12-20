@@ -133,6 +133,16 @@ class ApiDispatchContractTest {
     }
 
     @Test
+    fun fileMatchPatternsAcceptWildcardHost() {
+        assertTrue(ManifestParser.isValidMatchPattern("file://*/"))
+        assertTrue(ManifestParser.isValidMatchPattern("file://*/*"))
+        assertTrue(ManifestParser.isValidMatchPattern("file:///*"))
+        assertTrue(ManifestParser.isValidMatchPattern("file:///tmp/page.html"))
+        assertFalse(ManifestParser.isValidMatchPattern("file:///"))
+        assertFalse(ManifestParser.isValidMatchPattern("file://evil.com/*"))
+    }
+
+    @Test
     fun toStringListHandlesSingleAndArrayInputs() {
         assertEquals(listOf("a"), ApiArgNormalizer.toStringList("a"))
         assertEquals(listOf("x", "y"), ApiArgNormalizer.toStringList(JSONArray().put("x").put("").put("y")))

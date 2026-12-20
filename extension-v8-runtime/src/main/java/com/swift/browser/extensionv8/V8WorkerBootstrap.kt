@@ -20,6 +20,43 @@ object V8WorkerBootstrap {
                     global.self = global;
                     global.globalThis = global;
 
+                    // Minimal Intl fallback for V8 builds where JS Intl global is absent
+                    if (typeof global.Intl !== 'object' || global.Intl === null) {
+                        global.Intl = {
+                            DateTimeFormat: function(locale, opts) {
+                                return {
+                                    format: function(d) { return new Date(d !== undefined ? d : Date.now()).toString(); },
+                                    resolvedOptions: function() {
+                                        return { locale: (typeof locale === 'string' && locale) ? locale : 'en-US', timeZone: 'UTC', calendar: 'gregory' };
+                                    }
+                                };
+                            },
+                            NumberFormat: function(locale, opts) {
+                                return {
+                                    format: function(n) { return String(n); },
+                                    resolvedOptions: function() {
+                                        return { locale: (typeof locale === 'string' && locale) ? locale : 'en-US' };
+                                    }
+                                };
+                            },
+                            Collator: function(locale, opts) {
+                                return {
+                                    compare: function(a, b) {
+                                        var sa = String(a), sb = String(b);
+                                        return sa < sb ? -1 : (sa > sb ? 1 : 0);
+                                    },
+                                    resolvedOptions: function() {
+                                        return { locale: (typeof locale === 'string' && locale) ? locale : 'en-US' };
+                                    }
+                                };
+                            },
+                            getCanonicalLocales: function(locales) {
+                                if (locales === undefined) return [];
+                                return Array.isArray(locales) ? locales.map(String) : [String(locales)];
+                            }
+                        };
+                    }
+
                     function __safeStringify(val) {
                         var seen = [];
                         return JSON.stringify(val, function(k, v) {

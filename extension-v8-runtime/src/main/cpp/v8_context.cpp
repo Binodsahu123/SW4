@@ -123,21 +123,21 @@ bool V8ExtensionContext::Initialize(v8::Isolate* isolate, const std::string& scr
     v8::Context::Scope context_scope(context);
     context->SetAlignedPointerInEmbedderData(0, this, v8::kEmbedderDataTypeTagDefault);
 
-    // Do not let an extension run in a partially compatible JS environment. The
-    // binary may export ICU symbols while the particular V8 build has i18n disabled
-    // or ICU data is unavailable. Detect that at the context boundary and report it
-    // as a startup error instead of letting extensions fail later with ReferenceError.
+    // Check whether NativeScript's precompiled V8 exposes Intl; warn instead of
+    // hard-aborting every MV3 service worker so extensions can start cleanly
+    // even on V8 builds without JS Intl globals (with bootstrap fallback).
     v8::Local<v8::Value> intlGlobal;
-    if (!context->Global()->Get(context, v8::String::NewFromUtf8Literal(m_isolate, "Intl")).ToLocal(&intlGlobal) ||
-        !intlGlobal->IsObject()) {
-        const std::string reason = "V8_INTL_GLOBAL_UNAVAILABLE: ICU initialization completed but Intl is not exposed in this V8 context";
-        LOG_CRASH_BOUNDARY_E("[CRASH_BOUNDARY] Stage: V8 context capability check | Status: ERROR | Extension: %s | Generation: %d | Error: %s",
-                             m_extensionId.c_str(), m_generationId, reason.c_str());
-        DispatchWorkerError(m_extensionId, m_generationId, reason);
-        return false;
+    const bool hasIntl =
+        context->Global()->Get(context, v8::String::NewFromUtf8Literal(m_isolate, "Intl")).ToLocal(&intlGlobal) &&
+        intlGlobal->IsObject();
+    if (!hasIntl) {
+        LOGW("V8_INTL_GLOBAL_UNAVAILABLE: ICU initialization completed but Intl is not exposed in this V8 context; continuing with bootstrap fallback");
+        LOG_CRASH_BOUNDARY_I("[CRASH_BOUNDARY] Stage: V8 context capability check | Status: WARN | Extension: %s | Generation: %d | Intl=false",
+                             m_extensionId.c_str(), m_generationId);
+    } else {
+        LOG_CRASH_BOUNDARY_I("[CRASH_BOUNDARY] Stage: V8 context capability check | Status: SUCCESS | Extension: %s | Generation: %d | Intl=true",
+                             m_extensionId.c_str(), m_generationId);
     }
-    LOG_CRASH_BOUNDARY_I("[CRASH_BOUNDARY] Stage: V8 context capability check | Status: SUCCESS | Extension: %s | Generation: %d | Intl=true",
-                         m_extensionId.c_str(), m_generationId);
 
     m_isolate->SetHostImportModuleDynamicallyCallback(ImportModuleDynamicallyCallback);
     m_isolate->SetPromiseRejectCallback(PromiseRejectCallback);

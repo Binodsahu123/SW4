@@ -1198,10 +1198,15 @@ class ManifestParser {
             if (p == "<all_urls>") return true
             if (p.contains('\u0000') || p.any { it.isWhitespace() }) return false
 
-            // file:///... is a special match-pattern form with an empty host.
-            if (p.startsWith("file:///")) {
-                val path = p.removePrefix("file:///")
-                return path.isNotEmpty()
+            // file:///... and file://*/... are valid match-pattern forms used by Chrome Web Store extensions.
+            if (p.startsWith("file://", ignoreCase = true)) {
+                val fileRest = p.substring("file://".length)
+                val slashIdx = fileRest.indexOf('/')
+                if (slashIdx < 0) return false
+                val fileHost = fileRest.substring(0, slashIdx)
+                val filePath = fileRest.substring(slashIdx)
+                return (fileHost.isEmpty() && filePath.length > 1) ||
+                    (fileHost == "*" && filePath.startsWith("/"))
             }
 
             val schemeSeparator = p.indexOf("://")
