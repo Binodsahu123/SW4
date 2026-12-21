@@ -82,6 +82,9 @@ class ExtensionJsBridgeRouter(
     private val resolvedPlatformApisAdapter: ExtensionPlatformApisAdapter by lazy {
         ExtensionPlatformApisAdapter(appCtx, registry, resolvedPermissionManager, eventManager)
     }
+    private val resolvedSocketsAdapter: ExtensionSocketsAdapter by lazy {
+        ExtensionSocketsAdapter(registry, permissionAdapter, eventManager)
+    }
     private val resolvedDebuggerAdapter: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter by lazy {
         debuggerAdapter ?: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter(
             tabEngine = tabsAdapter.tabEngine,
@@ -1102,7 +1105,7 @@ class ExtensionJsBridgeRouter(
 
             // BrowsingData API: clear only through canonical Orion engines.
             api.startsWith("browsingData.") -> {
-                if (api !in setOf("browsingData.remove", "browsingData.removeHistory", "browsingData.removeDownloads", "browsingData.removeCookies", "browsingData.removeCache", "browsingData.settings")) {
+                if (api !in setOf("browsingData.remove", "browsingData.removeHistory", "browsingData.removeDownloads", "browsingData.removeCookies", "browsingData.removeCache", "browsingData.removeBookmarks", "browsingData.settings")) {
                     throw UnsupportedOperationException("Unsupported browsingData API route: $api")
                 }
                 verifyApiPermission(extId, "browsingData")
@@ -1113,6 +1116,7 @@ class ExtensionJsBridgeRouter(
                     api == "browsingData.removeDownloads" -> { bda.removeDownloads(sender, args.optJSONObject(0) ?: JSONObject()); null }
                     api == "browsingData.removeCookies" -> { bda.removeCookies(sender, args.optJSONObject(0) ?: JSONObject()); null }
                     api == "browsingData.removeCache" -> { bda.removeCache(sender, args.optJSONObject(0) ?: JSONObject()); null }
+                    api == "browsingData.removeBookmarks" -> { bda.removeBookmarks(sender, args.optJSONObject(0) ?: JSONObject()); null }
                     api == "browsingData.settings" -> bda.settings(sender)
                     else -> throw IllegalArgumentException("Unsupported browsingData API: $api")
                 }
@@ -1169,6 +1173,18 @@ class ExtensionJsBridgeRouter(
             api == "extension.getURL" -> buildCanonicalExtensionUrl(extId, args.optString(0, ""))
             api == "extension.isAllowedIncognitoAccess" -> permissionAdapter.isAllowedInPrivate(extId)
             api == "extension.isAllowedFileSchemeAccess" -> permissionAdapter.isAllowedFileSchemeAccess(extId)
+
+            resolvedSocketsAdapter.canHandle(api) -> {
+                val perm = when {
+                    api.startsWith("sockets.") -> "sockets"
+                    api.startsWith("socket.") -> "socket"
+                    api.startsWith("cast.") -> "cast"
+                    api.startsWith("diagnostics.") -> "diagnostics"
+                    else -> api.substringBefore('.')
+                }
+                verifyApiPermission(extId, perm)
+                resolvedSocketsAdapter.handleCall(sender, api, args)
+            }
 
             resolvedPlatformApisAdapter.canHandle(api) -> {
                 resolvedPlatformApisAdapter.handleCall(sender, api, args)

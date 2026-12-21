@@ -113,6 +113,10 @@ class ExtensionBrowsingDataAdapter(
         sender, JSONObject().put("since", options.optLong("since", 0L)).put("dataToRemove", JSONObject().put("cache", true))
     )
 
+    suspend fun removeBookmarks(sender: ExtensionSender, options: JSONObject) = remove(
+        sender, JSONObject().put("since", options.optLong("since", 0L)).put("dataToRemove", JSONObject().put("bookmarks", true))
+    )
+
     fun settings(sender: ExtensionSender): JSONObject {
         verify(sender)
         val dataTypes = JSONObject().apply {
