@@ -1475,7 +1475,7 @@ class V8ServiceWorkerBackend(
                         bodyText != null -> {
                             bodyText.toRequestBody((contentType ?: "text/plain; charset=utf-8").toMediaTypeOrNull())
                         }
-                        else -> null
+                        else -> ByteArray(0).toRequestBody(contentType?.toMediaTypeOrNull())
                     }
                     builder.method(method, requestBody)
                     val finalRequest = builder.build()

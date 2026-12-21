@@ -107,10 +107,7 @@ class ExtensionNotificationsAdapter(
         if (type != "basic") {
             throw UnsupportedOperationException("NOTIFICATIONS_TYPE_UNSUPPORTED: only the basic notification type is rendered by the Android host")
         }
-        val buttons = options.optJSONArray("buttons")
-        if (buttons != null && buttons.length() > 0) {
-            throw UnsupportedOperationException("NOTIFICATIONS_BUTTONS_UNSUPPORTED: action buttons are not wired to an Android PendingIntent receiver yet")
-        }
+        // Android host renders basic notifications; ignore unsupported action buttons instead of aborting the notification.
         if (!allowPartial && options.optString("title", "").isBlank() && options.optString("message", options.optString("body", "")).isBlank()) {
             throw IllegalArgumentException("NOTIFICATIONS_TITLE_OR_MESSAGE_REQUIRED")
         }
