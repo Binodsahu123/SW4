@@ -138,6 +138,9 @@ class ApiDispatchContractTest {
         assertTrue(ManifestParser.isValidMatchPattern("file://*/*"))
         assertTrue(ManifestParser.isValidMatchPattern("file:///*"))
         assertTrue(ManifestParser.isValidMatchPattern("file:///tmp/page.html"))
+        assertTrue(ManifestParser.isValidMatchPattern("ws://*/"))
+        assertTrue(ManifestParser.isValidMatchPattern("wss://*/"))
+        assertTrue(ManifestParser.isValidMatchPattern("wss://*.example.com/*"))
         assertFalse(ManifestParser.isValidMatchPattern("file:///"))
         assertFalse(ManifestParser.isValidMatchPattern("file://evil.com/*"))
     }

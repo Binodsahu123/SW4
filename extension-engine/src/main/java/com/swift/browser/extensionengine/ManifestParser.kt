@@ -1217,8 +1217,8 @@ class ManifestParser {
             val scheme = p.substring(0, schemeSeparator).lowercase()
             val remainder = p.substring(schemeSeparator + 3)
 
-            // Valid extension match-pattern schemes.
-            if (scheme !in setOf("http", "https", "ftp", "*")) {
+            // Valid extension match-pattern schemes (Chromium supports ws/wss host permissions as well).
+            if (scheme !in setOf("http", "https", "ws", "wss", "ftp", "*")) {
                 return false
             }
 
