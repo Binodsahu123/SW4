@@ -375,12 +375,7 @@ object ExtensionWebStoreManager {
                 }
 
                 val parsed = try {
-                    val installed = extensionManager.installExtension(Uri.fromFile(tempFile), expectedExtensionId = cleanExtensionId)
-                    // Avoid keeping redundant 25MB-70MB+ CRX copies alongside unpacked files on storage-constrained devices.
-                    if (totalDownloadedBytes <= 25L * 1024L * 1024L) {
-                        ExtensionDirectoryResolver.saveExtensionCrxArchive(app, installed.id, tempFile, moveIfPossible = true)
-                    }
-                    installed
+                    extensionManager.installExtension(Uri.fromFile(tempFile), expectedExtensionId = cleanExtensionId)
                 } finally {
                     if (tempFile.exists()) {
                         tempFile.delete()
@@ -528,9 +523,7 @@ object ExtensionWebStoreManager {
                 }
 
                 val parsed = try {
-                    val installed = extensionManager.installExtension(Uri.fromFile(tempFile), expectedExtensionId = extractedId)
-                    ExtensionDirectoryResolver.saveExtensionCrxArchive(app, installed.id, tempFile, moveIfPossible = true)
-                    installed
+                    extensionManager.installExtension(Uri.fromFile(tempFile), expectedExtensionId = extractedId)
                 } finally {
                     if (tempFile.exists()) tempFile.delete()
                 }

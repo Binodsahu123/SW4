@@ -60,9 +60,9 @@ object ExtensionDirectoryResolver {
     }
 
     /**
-     * Synchronizes the canonical `<filesDir>/extensions/<id>` package with Kiwi Browser's
-     * `<filesDir>/app_chrome/Default/Extensions/<id>/<version>_0` profile structure and
-     * builds the O(1) in-memory resource & `_metadata/` index.
+     * Synchronizes the canonical `<filesDir>/extensions/<id>` package with the O(1) in-memory
+     * resource & `_metadata/` index without writing a duplicate mirror copy under
+     * `app_chrome/Default/Extensions/`. Any stale legacy mirror folder for [id] is cleaned up.
      */
     fun syncKiwiProfileLayout(
         context: Context,
@@ -78,55 +78,32 @@ object ExtensionDirectoryResolver {
                 extensionDir = canonicalDir,
                 parsed = parsed
             )
-            val kiwiExtRoot = File(getKiwiProfileExtensionsRootDir(context), id.trim())
-            if (kiwiExtRoot.exists()) {
-                // Remove older version_0 folders so only the active version_0 remains
-                kiwiExtRoot.listFiles()?.forEach { child ->
-                    if (child.name != "${version.trim()}_0") {
-                        runCatching { child.deleteRecursively() }
-                    }
-                }
+            // Single source of truth: remove stale duplicate mirror folder if one exists.
+            val legacyMirror = File(File(context.filesDir, "app_chrome/Default/Extensions"), id.trim())
+            if (legacyMirror.exists()) {
+                runCatching { legacyMirror.deleteRecursively() }
             }
-            val versionDir = getKiwiVersionedExtensionDir(context, id, version)
-            val metaTarget = File(versionDir, "_metadata")
-            val linkFile = File(metaTarget, "kiwi_install_link.json")
-            val existingLinkMatches = runCatching {
-                if (!linkFile.isFile) false
-                else {
-                    val obj = org.json.JSONObject(linkFile.readText())
-                    obj.optString("version") == version &&
-                        obj.optString("canonical_install_path") == canonicalDir.absolutePath &&
-                        File(versionDir, "manifest.json").isFile
-                }
-            }.getOrDefault(false)
-
-            if (!existingLinkMatches) {
-                val canonicalManifest = File(canonicalDir, "manifest.json")
-                if (canonicalManifest.isFile) {
-                    canonicalManifest.copyTo(File(versionDir, "manifest.json"), overwrite = true)
-                }
-                val metaSource = File(canonicalDir, "_metadata")
-                if (!metaTarget.exists()) metaTarget.mkdirs()
-                if (metaSource.isDirectory) {
-                    metaSource.listFiles()?.forEach { f ->
-                        if (f.isFile) {
-                            runCatching { f.copyTo(File(metaTarget, f.name), overwrite = true) }
-                        }
-                    }
-                }
-                val linkInfo = org.json.JSONObject().apply {
-                    put("extension_id", id)
-                    put("version", version)
-                    put("canonical_install_path", canonicalDir.absolutePath)
-                    put("kiwi_versioned_path", versionDir.absolutePath)
-                    put("crx_archive_path", File(getExtensionArchivesDir(context), "${id.trim().lowercase()}.crx").absolutePath)
-                    put("synced_at", System.currentTimeMillis())
-                }
-                linkFile.writeText(linkInfo.toString())
-            }
-            versionDir
+            canonicalDir
         } catch (_: Throwable) {
             null
+        }
+    }
+
+    /**
+     * Garbage-collects orphaned staging/backup directories under `<filesDir>/extensions/.temp`
+     * left behind by interrupted installs (matching Chromium's ExtensionGarbageCollector).
+     */
+    fun cleanupInstallTempDir(context: Context, maxAgeMs: Long = 30L * 60L * 1000L) {
+        runCatching {
+            val tempDir = File(getExtensionsRootDir(context), ".temp")
+            if (!tempDir.isDirectory) return@runCatching
+            val now = System.currentTimeMillis()
+            tempDir.listFiles()?.forEach { child ->
+                val ageMs = now - child.lastModified()
+                if (ageMs >= maxAgeMs) {
+                    runCatching { child.deleteRecursively() }
+                }
+            }
         }
     }
 

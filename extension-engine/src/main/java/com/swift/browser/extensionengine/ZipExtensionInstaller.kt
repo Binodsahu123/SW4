@@ -349,6 +349,7 @@ class ZipExtensionInstaller(
         }
         // Never leave temporary copy backups behind after a crash. They are not referenced by journals.
         dir.listFiles { f -> f.isDirectory && f.name.endsWith(".tmp") }?.forEach { runCatching { it.deleteRecursively() } }
+        ExtensionDirectoryResolver.cleanupInstallTempDir(context)
     }
 
     private fun markTransactionStatus(tx: InstallTransaction, status: String) {
