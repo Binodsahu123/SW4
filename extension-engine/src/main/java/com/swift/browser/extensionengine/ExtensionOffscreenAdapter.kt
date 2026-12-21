@@ -121,10 +121,8 @@ class ExtensionOffscreenAdapter(
             reasons.add(reasonsArray.getString(i))
         }
 
-        val justification = parameters.optString("justification", "")
-        if (justification.isBlank()) {
-            throw IllegalArgumentException("Missing required parameter: justification")
-        }
+        val justification = parameters.optString("justification", "").trim()
+            .ifBlank { reasons.joinToString(", ") }
 
         registry.getExtension(extId) ?: throw IllegalStateException("Extension not found")
 
