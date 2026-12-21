@@ -213,10 +213,13 @@ class ExtensionOffscreenAdapter(
                         ): WebResourceResponse? {
                             val reqUrl = request?.url?.toString() ?: return null
                             if (ExtensionUrl.isExtensionUrl(reqUrl)) {
+                                val initiator = request.requestHeaders?.get("Origin")
+                                    ?: request.requestHeaders?.get("Referer")
                                 val intercepted = ExtensionDirectoryResolver.handleExtensionRequest(
                                     context = appContext,
                                     urlStr = reqUrl,
-                                    isPrivate = sender.isPrivate
+                                    isPrivate = sender.isPrivate,
+                                    initiatorUrlStr = initiator
                                 )
                                 if (intercepted != null) return intercepted
                             }

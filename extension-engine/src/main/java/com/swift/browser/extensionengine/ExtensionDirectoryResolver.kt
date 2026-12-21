@@ -321,7 +321,8 @@ object ExtensionDirectoryResolver {
     fun handleExtensionRequest(
         context: Context,
         urlStr: String,
-        isPrivate: Boolean = false
+        isPrivate: Boolean = false,
+        initiatorUrlStr: String? = null
     ): android.webkit.WebResourceResponse? {
         check(::globalRegistry.isInitialized) { "ExtensionDirectoryResolver is not configured with the canonical ExtensionRegistry" }
         val server = com.swift.browser.extensionengine.resources.ExtensionResourceServer(
@@ -329,6 +330,10 @@ object ExtensionDirectoryResolver {
             globalRegistry,
             globalPermissionManager
         )
-        return server.handleUrlRequest(urlStr, isPrivate = isPrivate)
+        return server.handleUrlRequest(
+            urlStr = urlStr,
+            initiatorUrlStr = initiatorUrlStr,
+            isPrivate = isPrivate
+        )
     }
 }

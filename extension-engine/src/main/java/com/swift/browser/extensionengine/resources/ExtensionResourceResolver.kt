@@ -288,6 +288,7 @@ class ExtensionResourceResolver(
         headers["Access-Control-Allow-Origin"] = if (allowWildcardCors) "*" else ExtensionUrl.toWebViewOrigin(extensionId)
         headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
         headers["Access-Control-Allow-Headers"] = "Content-Type, Range"
+        headers["Cross-Origin-Resource-Policy"] = "cross-origin"
         headers["X-Content-Type-Options"] = "nosniff"
         headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         headers["Content-Security-Policy"] = csp

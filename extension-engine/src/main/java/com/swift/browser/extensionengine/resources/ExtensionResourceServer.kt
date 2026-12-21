@@ -27,8 +27,12 @@ class ExtensionResourceServer(
         pageType: ExtensionPageType = ExtensionPageType.EXTENSION_PAGE
     ): WebResourceResponse? {
         val urlStr = request?.url?.toString() ?: return null
-        val initiatorStr = request?.requestHeaders?.get("Origin")
-            ?: request?.requestHeaders?.get("Referer")
+        if (!ExtensionUrl.isExtensionUrl(urlStr)) return null
+        if (request.method.equals("OPTIONS", ignoreCase = true)) {
+            return createPreflightResponse()
+        }
+        val initiatorStr = request.requestHeaders?.get("Origin")
+            ?: request.requestHeaders?.get("Referer")
 
         return handleUrlRequest(
             urlStr = urlStr,
@@ -65,6 +69,9 @@ class ExtensionResourceServer(
             if (mergedHeaders.keys.none { it.equals("Access-Control-Allow-Origin", ignoreCase = true) }) {
                 mergedHeaders["Access-Control-Allow-Origin"] = "*"
             }
+            if (mergedHeaders.keys.none { it.equals("Cross-Origin-Resource-Policy", ignoreCase = true) }) {
+                mergedHeaders["Cross-Origin-Resource-Policy"] = "cross-origin"
+            }
 
             WebResourceResponse(
                 result.mimeType,
@@ -95,12 +102,33 @@ class ExtensionResourceServer(
         }
     }
 
+    private fun createPreflightResponse(): WebResourceResponse {
+        val headers = mapOf(
+            "Access-Control-Allow-Origin" to "*",
+            "Access-Control-Allow-Methods" to "GET, HEAD, OPTIONS",
+            "Access-Control-Allow-Headers" to "Content-Type, Range",
+            "Cross-Origin-Resource-Policy" to "cross-origin",
+            "Access-Control-Max-Age" to "600",
+            "X-Content-Type-Options" to "nosniff"
+        )
+        return WebResourceResponse(
+            "text/plain",
+            "UTF-8",
+            204,
+            "No Content",
+            headers,
+            ByteArrayInputStream(ByteArray(0))
+        )
+    }
+
     private fun createErrorResponse(
         statusCode: Int,
         reason: String,
         message: String
     ): WebResourceResponse {
         val headers = mapOf(
+            "Access-Control-Allow-Origin" to "*",
+            "Cross-Origin-Resource-Policy" to "cross-origin",
             "X-Content-Type-Options" to "nosniff",
             "Cache-Control" to "no-cache, no-store, must-revalidate"
         )

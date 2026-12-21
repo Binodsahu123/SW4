@@ -582,10 +582,13 @@ object ExtensionPageLoader {
                         val bridge = view?.tag as? RuntimeBridge
                         val reqPrivate = bridge?.isPrivate ?: isPrivate
 
+                        val initiator = request.requestHeaders?.get("Origin")
+                            ?: request.requestHeaders?.get("Referer")
                         val interceptedResponse = ExtensionDirectoryResolver.handleExtensionRequest(
                             context = context,
                             urlStr = urlStr,
-                            isPrivate = reqPrivate
+                            isPrivate = reqPrivate,
+                            initiatorUrlStr = initiator
                         )
                         if (interceptedResponse != null) {
                             return interceptedResponse

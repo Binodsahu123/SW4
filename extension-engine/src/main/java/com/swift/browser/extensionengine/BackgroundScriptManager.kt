@@ -634,7 +634,14 @@ class BackgroundScriptManager(
                 if (!ExtensionUrl.isWebViewExtensionUrl(url)) return null
                 val parsed = ExtensionUrl.parseExtensionUrl(url) ?: return null
                 if (!parsed.extensionId.equals(ext.id, ignoreCase = true)) return null
-                return ExtensionDirectoryResolver.handleExtensionRequest(context, url, isPrivate = key.isPrivate)
+                val initiator = request.requestHeaders?.get("Origin")
+                    ?: request.requestHeaders?.get("Referer")
+                return ExtensionDirectoryResolver.handleExtensionRequest(
+                    context = context,
+                    urlStr = url,
+                    isPrivate = key.isPrivate,
+                    initiatorUrlStr = initiator
+                )
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
