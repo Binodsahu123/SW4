@@ -38,15 +38,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.swift.browser.tabengine.model.TabModel
 
 @Composable
-fun SslInfoDialog(
-    show: Boolean,
-    url: String,
-    onDismiss: () -> Unit
-) {
-    // SslInfoDialog deprecated in favor of canonical SiteInfoBottomSheet
-}
-
-@Composable
 fun AddShortcutDialog(
     show: Boolean,
     url: String,
