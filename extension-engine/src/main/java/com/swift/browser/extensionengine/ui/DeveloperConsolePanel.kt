@@ -136,6 +136,52 @@ fun DeveloperConsolePanel(
             return@Surface
         }
 
+        val fatalCrashText = remember(context) {
+            runCatching {
+                val f = java.io.File(context.filesDir, "crash_log.txt")
+                if (f.exists() && f.isFile) f.readText().trim().take(12_000) else ""
+            }.getOrDefault("")
+        }
+        val v8BreadcrumbText = remember(context) {
+            runCatching {
+                val f = java.io.File(context.filesDir, "v8_crash_breadcrumb.log")
+                if (f.exists() && f.isFile) f.readText().trim().take(8_000) else ""
+            }.getOrDefault("")
+        }
+
+        LaunchedEffect(fatalCrashText, v8BreadcrumbText) {
+            if (fatalCrashText.isNotEmpty() && events.none { it.category == "FATAL_CRASH" && it.details == fatalCrashText }) {
+                debugger.recordEvent(
+                    ExtensionDiagnosticEvent(
+                        extensionId = "APP_PROCESS",
+                        extensionName = "Swift Browser Main Process",
+                        context = "MAIN_PROCESS",
+                        apiOrEventName = "crash_log.txt",
+                        category = "FATAL_CRASH",
+                        level = "ERROR",
+                        success = false,
+                        details = fatalCrashText,
+                        errorMessage = fatalCrashText.lineSequence().firstOrNull { it.isNotBlank() } ?: "Fatal application crash"
+                    )
+                )
+            }
+            if (v8BreadcrumbText.isNotEmpty() && events.none { it.category == "NATIVE_CRASH" && it.details == v8BreadcrumbText }) {
+                debugger.recordEvent(
+                    ExtensionDiagnosticEvent(
+                        extensionId = "V8_WORKER_PROCESS",
+                        extensionName = "Isolated :v8worker Process",
+                        context = "V8_NATIVE",
+                        apiOrEventName = "v8_crash_breadcrumb.log",
+                        category = "NATIVE_CRASH",
+                        level = "ERROR",
+                        success = false,
+                        details = v8BreadcrumbText,
+                        errorMessage = v8BreadcrumbText.lineSequence().lastOrNull { it.isNotBlank() } ?: "Native V8 worker crash"
+                    )
+                )
+            }
+        }
+
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -173,13 +219,19 @@ fun DeveloperConsolePanel(
                         }
                         TextButton(
                             onClick = {
-                                if (scopedErrors.isEmpty()) {
+                                if (scopedErrors.isEmpty() && fatalCrashText.isEmpty() && v8BreadcrumbText.isEmpty()) {
                                     Toast.makeText(context, "No errors to copy", Toast.LENGTH_SHORT).show()
                                 } else {
                                     val errJson = JSONObject().apply {
                                         put("timestamp", System.currentTimeMillis())
                                         put("scopeExtensionId", selectedExtensionId ?: "ALL")
                                         put("errorCount", scopedErrors.size)
+                                        if (fatalCrashText.isNotEmpty()) {
+                                            put("fatalCrashLog", fatalCrashText)
+                                        }
+                                        if (v8BreadcrumbText.isNotEmpty()) {
+                                            put("v8CrashBreadcrumb", v8BreadcrumbText)
+                                        }
                                         val arr = JSONArray()
                                         scopedErrors.forEach { ev ->
                                             arr.put(JSONObject().apply {
