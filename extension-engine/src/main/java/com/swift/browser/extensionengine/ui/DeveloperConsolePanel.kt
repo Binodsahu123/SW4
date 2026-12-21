@@ -213,19 +213,30 @@ fun DeveloperConsolePanel(
                         }
                     },
                     actions = {
+                        val logs by debugger.logs.collectAsState()
                         val scopedErrors = events.filter { ev ->
-                            (selectedExtensionId == null || ev.extensionId == selectedExtensionId) &&
+                            val isSystemCrash = ev.category == "FATAL_CRASH" || ev.category == "NATIVE_CRASH"
+                            (selectedExtensionId == null || ev.extensionId == selectedExtensionId || isSystemCrash) &&
                                 (ev.level == "ERROR" || !ev.success || ev.errorMessage != null)
                         }
+                        val scopedLegacyLogs = logs.filter { lg ->
+                            (selectedExtensionId == null || lg.extensionId == selectedExtensionId) &&
+                                lg.severity.equals("ERROR", ignoreCase = true) &&
+                                scopedErrors.none { ev ->
+                                    ev.extensionId == lg.extensionId &&
+                                        (ev.errorMessage == lg.message || ev.details.contains(lg.message))
+                                }
+                        }
+                        val totalErrorCount = scopedErrors.size + scopedLegacyLogs.size
                         TextButton(
                             onClick = {
-                                if (scopedErrors.isEmpty() && fatalCrashText.isEmpty() && v8BreadcrumbText.isEmpty()) {
+                                if (totalErrorCount == 0 && fatalCrashText.isEmpty() && v8BreadcrumbText.isEmpty()) {
                                     Toast.makeText(context, "No errors to copy", Toast.LENGTH_SHORT).show()
                                 } else {
                                     val errJson = JSONObject().apply {
                                         put("timestamp", System.currentTimeMillis())
                                         put("scopeExtensionId", selectedExtensionId ?: "ALL")
-                                        put("errorCount", scopedErrors.size)
+                                        put("errorCount", totalErrorCount)
                                         if (fatalCrashText.isNotEmpty()) {
                                             put("fatalCrashLog", fatalCrashText)
                                         }
@@ -241,6 +252,8 @@ fun DeveloperConsolePanel(
                                                 put("context", ev.context)
                                                 put("apiOrEventName", ev.apiOrEventName)
                                                 put("category", ev.category)
+                                                put("level", ev.level)
+                                                put("latencyMs", ev.latencyMs)
                                                 put("errorMessage", ev.errorMessage ?: "")
                                                 put("details", ev.details)
                                                 put("sourceFile", ev.sourceFile)
@@ -252,12 +265,25 @@ fun DeveloperConsolePanel(
                                                 put("documentId", ev.documentId)
                                             })
                                         }
+                                        scopedLegacyLogs.forEach { lg ->
+                                            arr.put(JSONObject().apply {
+                                                put("timestamp", lg.timestamp)
+                                                put("extensionId", lg.extensionId)
+                                                put("extensionName", lg.extensionName)
+                                                put("context", "LEGACY_LOG")
+                                                put("apiOrEventName", lg.type.name)
+                                                put("category", lg.type.name)
+                                                put("level", lg.severity)
+                                                put("errorMessage", lg.message)
+                                                put("details", lg.message)
+                                            })
+                                        }
                                         put("errors", arr)
                                     }
                                     clipboardManager.setText(AnnotatedString(errJson.toString(2)))
                                     Toast.makeText(
                                         context,
-                                        "Copied ${scopedErrors.size} error(s) to clipboard",
+                                        "Copied $totalErrorCount error(s) to clipboard",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -267,12 +293,12 @@ fun DeveloperConsolePanel(
                                 Icons.Default.ContentCopy,
                                 contentDescription = "Copy Errors",
                                 modifier = Modifier.size(18.dp),
-                                tint = if (scopedErrors.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (totalErrorCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Errors (${scopedErrors.size})",
-                                color = if (scopedErrors.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = "Errors ($totalErrorCount)",
+                                color = if (totalErrorCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )

@@ -405,6 +405,19 @@ object ExtensionWebStoreManager {
                 }
                 val errMsg = t.localizedMessage ?: t.message ?: t.javaClass.simpleName
                 android.util.Log.e("WebStoreManager", "INSTALL_FAILED: installation error for extension $extensionId: $errMsg", t)
+                ExtensionDebuggerEngine.instance.recordEvent(
+                    ExtensionDiagnosticEvent(
+                        extensionId = extensionId,
+                        extensionName = extensionId,
+                        context = "INSTALLER",
+                        apiOrEventName = "webstore.install",
+                        category = "INSTALLER",
+                        level = "ERROR",
+                        success = false,
+                        details = t.stackTraceToString().take(4000),
+                        errorMessage = "INSTALL_FAILED: $errMsg"
+                    )
+                )
                 withContext(Dispatchers.Main) {
                     onStageChanged?.invoke(com.swift.browser.extensionengine.ui.InstallStage.FAILED, "Installation error: $errMsg", 0)
                     onResult(false, "Installation error: $errMsg")
@@ -536,6 +549,19 @@ object ExtensionWebStoreManager {
             } catch (t: Throwable) {
                 if (tempFile.exists()) tempFile.delete()
                 val errMsg = t.localizedMessage ?: t.message ?: t.javaClass.simpleName
+                ExtensionDebuggerEngine.instance.recordEvent(
+                    ExtensionDiagnosticEvent(
+                        extensionId = extractedId ?: crxUrl.take(64),
+                        extensionName = extractedId ?: "CRX URL",
+                        context = "INSTALLER",
+                        apiOrEventName = "crx.install",
+                        category = "INSTALLER",
+                        level = "ERROR",
+                        success = false,
+                        details = t.stackTraceToString().take(4000),
+                        errorMessage = "CRX_INSTALL_FAILED: $errMsg"
+                    )
+                )
                 withContext(Dispatchers.Main) {
                     onStageChanged?.invoke(com.swift.browser.extensionengine.ui.InstallStage.FAILED, "Installation error: $errMsg", 0)
                     onResult(false, "Installation error: $errMsg")
