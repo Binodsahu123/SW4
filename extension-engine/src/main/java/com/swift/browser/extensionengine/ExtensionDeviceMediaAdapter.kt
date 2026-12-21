@@ -1,16 +1,21 @@
 package com.swift.browser.extensionengine
 
 import android.content.Context
+import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
+import android.provider.MediaStore
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
 
 /**
  * Swift Browser-owned adapter for Android device/media APIs:
- *   - `documentScan.scan` (explicitly reports interactive camera/scanner intent requirement)
+ *   - `documentScan.scan` (via real Android Activity camera/scanner launcher hook)
  *   - `displaySource.getAvailableSinks` (real Android DisplayManager presentation displays)
  *   - `virtualKeyboard.restrictFeatures` (per-extension restriction state)
  *   - `webcamPrivate.{get, set, reset}` (real Android CameraManager characteristics)
@@ -24,14 +29,12 @@ class ExtensionDeviceMediaAdapter(
 
     fun canHandle(api: String): Boolean = canHandleApi(api)
 
-    fun handleCall(sender: ExtensionSender, api: String, args: JSONArray): Any? {
+    suspend fun handleCall(sender: ExtensionSender, api: String, args: JSONArray): Any? {
         val extId = sender.extensionId.lowercase().trim()
         registry.getExtension(extId)
             ?: throw SecurityException("SecurityError: Extension $extId not found.")
         return when (api) {
-            "documentScan.scan" -> throw UnsupportedOperationException(
-                "DOCUMENT_SCAN_REQUIRES_ACTIVITY: Interactive camera scan UI is not active"
-            )
+            "documentScan.scan" -> scanDocument(args.optJSONObject(0) ?: JSONObject())
             "displaySource.getAvailableSinks" -> getAvailableSinks()
             "virtualKeyboard.restrictFeatures" -> {
                 val features = args.optJSONObject(0) ?: JSONObject()
@@ -51,6 +54,27 @@ class ExtensionDeviceMediaAdapter(
                 getCameraParams(camId)
             }
             else -> throw UnsupportedOperationException("Unsupported device/media API: $api")
+        }
+    }
+
+    private suspend fun scanDocument(options: JSONObject): JSONObject {
+        val launcher = activeScanLauncher.get()
+            ?: throw UnsupportedOperationException(
+                "DOCUMENT_SCAN_REQUIRES_ACTIVITY: Interactive camera scan UI is not attached"
+            )
+        val mimeTypes = options.optJSONArray("mimeTypes")
+        val dataUrls = suspendCancellableCoroutine<List<String>?> { cont ->
+            runCatching {
+                launcher(createScanIntent(mimeTypes)) { results ->
+                    if (cont.isActive) cont.resume(results)
+                }
+            }.onFailure {
+                if (cont.isActive) cont.resume(null)
+            }
+        } ?: throw IllegalStateException("DOCUMENT_SCAN_CANCELLED_OR_FAILED")
+        return JSONObject().apply {
+            put("dataUrls", JSONArray().apply { dataUrls.forEach { put(it) } })
+            put("mimeType", mimeTypes?.optString(0, "image/jpeg") ?: "image/jpeg")
         }
     }
 
@@ -96,6 +120,27 @@ class ExtensionDeviceMediaAdapter(
     }
 
     companion object {
+        private val activeScanLauncher = AtomicReference<((Intent, (List<String>?) -> Unit) -> Unit)?>(null)
+
+        /** Attached by the host Activity to launch camera/document scanner intents for extensions. */
+        fun attachScanLauncher(launcher: ((Intent, (List<String>?) -> Unit) -> Unit)?) {
+            activeScanLauncher.set(launcher)
+        }
+
+        fun createScanIntent(mimeTypes: JSONArray?): Intent {
+            val wantPdf = mimeTypes?.let { arr ->
+                (0 until arr.length()).any { arr.optString(it).contains("pdf", ignoreCase = true) }
+            } == true
+            return if (wantPdf) {
+                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/pdf"
+                }
+            } else {
+                Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+            }
+        }
+
         fun canHandleApi(api: String): Boolean {
             return api == "documentScan.scan" ||
                 api == "displaySource.getAvailableSinks" ||
