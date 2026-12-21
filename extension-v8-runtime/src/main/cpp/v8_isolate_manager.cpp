@@ -246,8 +246,10 @@ bool V8IsolateManager::CreateWorker(const std::string& extensionId,
          extensionId.c_str(), generationId, boundedHeapMiB);
     DispatchWorkerStarted(extensionId, generationId, true);
 
-    // Flush any events queued in KiwiServiceWorkerTaskQueue while this generation was starting.
-    {
+    // For ES module workers, Initialize() already evaluated the module graph, so listeners are
+    // registered and queued events can be flushed now. For classic workers (!isModule), defer
+    // flushing until ExecuteScript / ExecuteScriptFile finishes evaluating service_worker.js.
+    if (isModule) {
         auto pendingTasks = KiwiServiceWorkerTaskQueue::GetInstance().DrainTasksForGeneration(extensionId, generationId);
         if (!pendingTasks.empty()) {
             std::lock_guard<std::recursive_mutex> lock(instance->workerMutex);
@@ -280,7 +282,16 @@ bool V8IsolateManager::ExecuteScriptFile(const std::string& extensionId, int gen
     ScopedKiwiExecutionGuard guard(extensionId, worker->generationId, "ExecuteScriptFile", 35000ULL);
     std::lock_guard<std::recursive_mutex> lock(worker->workerMutex);
     if (worker->disposed.load(std::memory_order_acquire) || !worker->context) return false;
-    return worker->context->ExecuteScriptFile(relativePath);
+    bool ok = worker->context->ExecuteScriptFile(relativePath);
+    if (ok) {
+        auto pendingTasks = KiwiServiceWorkerTaskQueue::GetInstance().DrainTasksForGeneration(extensionId, worker->generationId);
+        for (const auto& task : pendingTasks) {
+            bool evtOk = worker->context->DispatchEvent(task.eventName, task.payloadJson);
+            KiwiExtensionRegistry::GetInstance().RecordEventResult(extensionId, worker->generationId, evtOk);
+            DispatchEventHandled(extensionId, worker->generationId, task.eventName, evtOk);
+        }
+    }
+    return ok;
 }
 
 bool V8IsolateManager::ExecuteScriptWithResult(const std::string& extensionId, int generationId, const std::string& scriptContent, std::string* resultJson) {
@@ -289,7 +300,16 @@ bool V8IsolateManager::ExecuteScriptWithResult(const std::string& extensionId, i
     ScopedKiwiExecutionGuard guard(extensionId, worker->generationId, "ExecuteScript", 30000ULL);
     std::lock_guard<std::recursive_mutex> lock(worker->workerMutex);
     if (worker->disposed.load(std::memory_order_acquire) || !worker->context) return false;
-    return worker->context->ExecuteScriptWithResult(scriptContent, resultJson);
+    bool ok = worker->context->ExecuteScriptWithResult(scriptContent, resultJson);
+    if (ok) {
+        auto pendingTasks = KiwiServiceWorkerTaskQueue::GetInstance().DrainTasksForGeneration(extensionId, worker->generationId);
+        for (const auto& task : pendingTasks) {
+            bool evtOk = worker->context->DispatchEvent(task.eventName, task.payloadJson);
+            KiwiExtensionRegistry::GetInstance().RecordEventResult(extensionId, worker->generationId, evtOk);
+            DispatchEventHandled(extensionId, worker->generationId, task.eventName, evtOk);
+        }
+    }
+    return ok;
 }
 
 bool V8IsolateManager::DispatchEvent(const std::string& extensionId, int generationId, const std::string& eventName, const std::string& payloadJson) {

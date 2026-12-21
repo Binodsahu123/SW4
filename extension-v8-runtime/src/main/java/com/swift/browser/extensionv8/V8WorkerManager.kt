@@ -364,7 +364,10 @@ class V8WorkerManager(
         }
         val payloadJson = when (payload) {
             is JSONObject -> payload.toString()
-            is String -> if (payload.startsWith("{") || payload.startsWith("[")) payload else JSONObject.quote(payload)
+            is String -> {
+                val trimmed = payload.trimStart()
+                if (trimmed.startsWith("{") || trimmed.startsWith("[")) trimmed else JSONObject.quote(payload)
+            }
             null -> "null"
             else -> JSONObject.wrap(payload)?.toString() ?: payload.toString()
         }

@@ -23,9 +23,17 @@ class V8WorkerProcessService : Service() {
     @Volatile
     private var hostCallback: IV8WorkerHostCallback? = null
 
-    private val workerBootExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
-        Thread(r, "KiwiV8WorkerBoot").apply { isDaemon = true }
+    private val bootThreadCounter = java.util.concurrent.atomic.AtomicInteger(1)
+    private val workerBootExecutor = java.util.concurrent.Executors.newFixedThreadPool(
+        minOf(4, maxOf(2, Runtime.getRuntime().availableProcessors()))
+    ) { r ->
+        Thread(r, "KiwiV8WorkerBoot-${bootThreadCounter.getAndIncrement()}").apply { isDaemon = true }
     }
+    // Per-extension lock preserves strict FIFO ordering for each extension's policy/start sequence
+    // while allowing different extensions to boot and apply policies in parallel.
+    private val extensionBootLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    private fun lockForExtension(extensionId: String): Any =
+        extensionBootLocks.computeIfAbsent(extensionId) { Any() }
 
     private data class CachedNativeExtensionPolicy(
         val permissionsJson: String,
@@ -160,6 +168,7 @@ class V8WorkerProcessService : Service() {
             maxHeapMemoryMb: Int
         ) {
             workerBootExecutor.execute {
+                synchronized(lockForExtension(extensionId)) {
                 val decodedPayloads = try {
                     Triple(
                         V8IpcPayloadCodec.decode(applicationContext, bootstrapOrPath, bootstrapIsFile),
@@ -230,6 +239,7 @@ class V8WorkerProcessService : Service() {
                     }.onFailure { err ->
                         Log.w(TAG, "Failed forwarding startup result for $extensionId", err)
                     }
+                }
                 }
             }
         }
@@ -370,7 +380,7 @@ class V8WorkerProcessService : Service() {
                     allowedInPrivate = previous?.allowedInPrivate ?: false,
                     allowedFileSchemeAccess = previous?.allowedFileSchemeAccess ?: false
                 )
-                if (V8NativeBridge.isLoaded()) applyCachedNativePolicy(extensionId)
+                if (V8NativeBridge.isLoaded()) synchronized(lockForExtension(extensionId)) { applyCachedNativePolicy(extensionId) }
                 else Log.d(TAG, "V8_POLICY_CACHED: extension=$extensionId; native V8 remains unloaded until worker demand")
             }
         }
@@ -397,15 +407,18 @@ class V8WorkerProcessService : Service() {
                     allowedInPrivate = allowedInPrivate,
                     allowedFileSchemeAccess = allowedFileSchemeAccess
                 )
-                if (V8NativeBridge.isLoaded()) applyCachedNativePolicy(extensionId)
+                if (V8NativeBridge.isLoaded()) synchronized(lockForExtension(extensionId)) { applyCachedNativePolicy(extensionId) }
                 else Log.d(TAG, "V8_PERMISSION_POLICY_CACHED: extension=$extensionId; native V8 remains unloaded until worker demand")
             }
         }
 
         override fun clearExtensionPolicy(extensionId: String) {
             workerBootExecutor.execute {
-                cachedNativePolicies.remove(extensionId)
-                if (V8NativeBridge.isLoaded()) V8NativeBridge.clearExtensionPolicy(extensionId)
+                synchronized(lockForExtension(extensionId)) {
+                    cachedNativePolicies.remove(extensionId)
+                    if (V8NativeBridge.isLoaded()) V8NativeBridge.clearExtensionPolicy(extensionId)
+                }
+                extensionBootLocks.remove(extensionId)
             }
         }
     }
