@@ -187,61 +187,14 @@ class V8ServiceWorkerBackend(
         }
     )
     private val sharedOkHttpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .proxySelector(object : java.net.ProxySelector() {
-                override fun select(uri: java.net.URI?): List<java.net.Proxy> {
-                    val snapshot = ExtensionProxyAdapter.currentProxySnapshot
-                    if (!snapshot.active || snapshot.endpoints.isEmpty() || uri == null) {
-                        return listOf(java.net.Proxy.NO_PROXY)
-                    }
-                    val host = uri.host?.trim()?.lowercase().orEmpty()
-                    if (host.isEmpty() || host == "localhost" || host == "127.0.0.1" || host == "::1") {
-                        return listOf(java.net.Proxy.NO_PROXY)
-                    }
-                    if (snapshot.bypassRules.any { rule ->
-                            val r = rule.trim().lowercase().removePrefix("*.")
-                            r.isNotEmpty() && (host == r || host.endsWith(".$r"))
-                        }
-                    ) {
-                        return listOf(java.net.Proxy.NO_PROXY)
-                    }
-                    val ep = snapshot.endpoints.firstOrNull {
-                        it.matchScheme == androidx.webkit.ProxyConfig.MATCH_ALL_SCHEMES ||
-                            it.matchScheme.equals(uri.scheme, ignoreCase = true)
-                    } ?: snapshot.endpoints.first()
-                    val proxyType = when (ep.scheme.lowercase()) {
-                        "socks4", "socks5", "socks" -> java.net.Proxy.Type.SOCKS
-                        else -> java.net.Proxy.Type.HTTP
-                    }
-                    return listOf(java.net.Proxy(proxyType, java.net.InetSocketAddress(ep.host, ep.port)))
-                }
-
-                override fun connectFailed(
-                    uri: java.net.URI?,
-                    sa: java.net.SocketAddress?,
-                    ioe: java.io.IOException?
-                ) {
-                    // Errors surface directly to the caller's runtime.fetch promise
-                }
-            })
-            .proxyAuthenticator { _, response ->
-                if (response.request.header("Proxy-Authorization") != null) {
-                    return@proxyAuthenticator null
-                }
-                val ep = ExtensionProxyAdapter.currentProxySnapshot.endpoints
-                    .firstOrNull { !it.username.isNullOrBlank() && it.password != null }
-                    ?: return@proxyAuthenticator null
-                val credential = okhttp3.Credentials.basic(ep.username!!, ep.password!!)
-                response.request.newBuilder()
-                    .header("Proxy-Authorization", credential)
-                    .build()
-            }
-            .build()
+        ExtensionProxyAdapter.applyToOkHttpBuilder(
+            OkHttpClient.Builder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
+        ).build()
     }
 
     private var runtimeBridgeProvider: ((Any) -> Any)? = null

@@ -97,6 +97,62 @@ class ExtensionProxyAdapter(
         fun removeProxyStateListener(listener: (ActiveProxySnapshot) -> Unit) {
             proxyStateListeners.remove(listener)
         }
+
+        /**
+         * Single Kiwi/Chromium-style network-context proxy hook shared by every OkHttp client
+         * in `:extension-engine` (Service Worker + Popup/Options/Side Panel/Offscreen fetches).
+         */
+        fun applyToOkHttpBuilder(builder: OkHttpClient.Builder): OkHttpClient.Builder {
+            return builder
+                .proxySelector(object : java.net.ProxySelector() {
+                    override fun select(uri: java.net.URI?): List<java.net.Proxy> {
+                        val snapshot = currentProxySnapshot
+                        if (!snapshot.active || snapshot.endpoints.isEmpty() || uri == null) {
+                            return listOf(java.net.Proxy.NO_PROXY)
+                        }
+                        val host = uri.host?.trim()?.lowercase().orEmpty()
+                        if (host.isEmpty() || host == "localhost" || host == "127.0.0.1" || host == "::1") {
+                            return listOf(java.net.Proxy.NO_PROXY)
+                        }
+                        if (snapshot.bypassRules.any { rule ->
+                                val r = rule.trim().lowercase().removePrefix("*.")
+                                r.isNotEmpty() && (host == r || host.endsWith(".$r"))
+                            }
+                        ) {
+                            return listOf(java.net.Proxy.NO_PROXY)
+                        }
+                        val ep = snapshot.endpoints.firstOrNull {
+                            it.matchScheme == ProxyConfig.MATCH_ALL_SCHEMES ||
+                                it.matchScheme.equals(uri.scheme, ignoreCase = true)
+                        } ?: snapshot.endpoints.first()
+                        val proxyType = when (ep.scheme.lowercase()) {
+                            "socks4", "socks5", "socks" -> java.net.Proxy.Type.SOCKS
+                            else -> java.net.Proxy.Type.HTTP
+                        }
+                        return listOf(java.net.Proxy(proxyType, java.net.InetSocketAddress(ep.host, ep.port)))
+                    }
+
+                    override fun connectFailed(
+                        uri: java.net.URI?,
+                        sa: java.net.SocketAddress?,
+                        ioe: java.io.IOException?
+                    ) {
+                        // Surfaced directly to caller's fetch promise
+                    }
+                })
+                .proxyAuthenticator { _, response ->
+                    if (response.request.header("Proxy-Authorization") != null) {
+                        return@proxyAuthenticator null
+                    }
+                    val ep = currentProxySnapshot.endpoints
+                        .firstOrNull { !it.username.isNullOrBlank() && it.password != null }
+                        ?: return@proxyAuthenticator null
+                    val credential = okhttp3.Credentials.basic(ep.username!!, ep.password!!)
+                    response.request.newBuilder()
+                        .header("Proxy-Authorization", credential)
+                        .build()
+                }
+        }
     }
 
     private val prefs: SharedPreferences by lazy {
