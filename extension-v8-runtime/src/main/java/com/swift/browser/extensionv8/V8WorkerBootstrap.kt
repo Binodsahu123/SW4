@@ -3566,6 +3566,24 @@ object V8WorkerBootstrap {
                         };
                     }
 
+                    if (global.navigator && typeof global.navigator.storage === 'undefined') {
+                        global.navigator.storage = {
+                            estimate: function() {
+                                return Promise.resolve({
+                                    quota: 256 * 1024 * 1024,
+                                    usage: 0,
+                                    usageDetails: {}
+                                });
+                            },
+                            persisted: function() {
+                                return Promise.resolve(false);
+                            },
+                            persist: function() {
+                                return Promise.resolve(false);
+                            }
+                        };
+                    }
+
                     // Worker CacheStorage & Cache API
                     if (typeof global.caches === 'undefined') {
                         function __createCacheInstance() {
