@@ -265,15 +265,15 @@ class ExtensionCookieAdapter(
      * chrome.cookies.set(details)
      */
     fun set(sender: ExtensionSender, details: JSONObject): JSONObject? {
-        val url = details.optString("url")
-        val name = details.optString("name")
-        val value = details.optString("value", "")
-        val storeId = if (details.has("storeId")) details.getString("storeId") else null
-        val domain = if (details.has("domain")) details.getString("domain") else null
-        val path = if (details.has("path") && details.getString("path").isNotBlank()) details.getString("path") else "/"
-        val secure = if (details.has("secure")) details.getBoolean("secure") else url.startsWith("https://", ignoreCase = true)
-        val httpOnly = if (details.has("httpOnly")) details.getBoolean("httpOnly") else false
-        val sameSite = if (details.has("sameSite")) details.getString("sameSite") else null
+        val url = details.optString("url", "")
+        val name = details.optString("name", "")
+        val value = if (details.isNull("value")) "" else details.optString("value", "")
+        val storeId = if (details.isNull("storeId")) null else details.optString("storeId", "").takeIf { it.isNotBlank() }
+        val domain = if (details.isNull("domain")) null else details.optString("domain", "").takeIf { it.isNotBlank() }
+        val path = if (!details.isNull("path") && details.optString("path", "").isNotBlank()) details.optString("path") else "/"
+        val secure = if (details.has("secure") && !details.isNull("secure")) details.optBoolean("secure") else url.startsWith("https://", ignoreCase = true)
+        val httpOnly = if (details.has("httpOnly") && !details.isNull("httpOnly")) details.optBoolean("httpOnly") else false
+        val sameSite = if (details.isNull("sameSite")) null else details.optString("sameSite", "").takeIf { it.isNotBlank() }
 
         validateCookieField(url, "url")
         validateCookieField(name, "name")
@@ -293,14 +293,16 @@ class ExtensionCookieAdapter(
         if (!domain.isNullOrBlank()) {
             cookieHeader.append("; Domain=$domain")
         }
-        if (secure) {
+        val normalizedSameSite = mapSameSiteForSetCookie(sameSite)
+        val effectiveSecure = secure || normalizedSameSite == "None"
+        if (effectiveSecure) {
             cookieHeader.append("; Secure")
         }
         if (httpOnly) {
             cookieHeader.append("; HttpOnly")
         }
-        if (!sameSite.isNullOrBlank()) {
-            cookieHeader.append("; SameSite=$sameSite")
+        if (normalizedSameSite != null) {
+            cookieHeader.append("; SameSite=$normalizedSameSite")
         }
         if (details.has("expirationDate")) {
             val exp = details.optDouble("expirationDate", 0.0)
@@ -500,6 +502,20 @@ class ExtensionCookieAdapter(
                 put("cookie", cookieObj)
                 put("cause", cause)
             })
+        }
+    }
+
+    companion object {
+        /**
+         * Translates Chrome's cookies.SameSiteStatus enum to RFC/WebView Set-Cookie syntax.
+         * Android CookieManager rejects `SameSite=no_restriction` and `SameSite=unspecified`.
+         */
+        fun mapSameSiteForSetCookie(raw: String?): String? = when (raw?.trim()?.lowercase()) {
+            "no_restriction", "none" -> "None"
+            "lax" -> "Lax"
+            "strict" -> "Strict"
+            null, "", "unspecified", "null" -> null
+            else -> null
         }
     }
 }
