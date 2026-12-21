@@ -83,7 +83,23 @@ data class WebRequestSubscription(
 /**
  * Thread-safe registry maintaining chrome.webRequest subscriptions for all extensions.
  */
-class WebRequestSubscriptionRegistry {
+class WebRequestSubscriptionRegistry(
+    private val nativeMatchProvider: (
+        eventName: String,
+        url: String,
+        resourceType: String,
+        tabId: Int,
+        windowId: Int
+    ) -> JSONObject? = { event, url, type, tabId, windowId ->
+        com.swift.browser.extensionengine.nativecore.NativeExtensionCoreBridge.webRequestMatchListenersJson(
+            eventName = event,
+            url = url,
+            resourceType = type,
+            tabId = tabId,
+            windowId = windowId
+        )
+    }
+) {
     // eventName -> list of subscriptions
     private val subscriptions = ConcurrentHashMap<String, CopyOnWriteArrayList<WebRequestSubscription>>()
 
@@ -147,6 +163,35 @@ class WebRequestSubscriptionRegistry {
     ): List<WebRequestSubscription> {
         val cleanEvent = if (eventName.startsWith("webRequest.")) eventName else "webRequest.$eventName"
         val list = subscriptions[cleanEvent] ?: return emptyList()
+        val nativeResult = nativeMatchProvider(
+            cleanEvent,
+            request.url,
+            request.resourceType,
+            request.tabId,
+            request.windowId ?: -1
+        )
+        val nativeListeners = nativeResult?.optJSONArray("listeners")
+        if (nativeListeners != null) {
+            val matched = ArrayList<WebRequestSubscription>(nativeListeners.length())
+            val seen = HashSet<String>()
+            for (i in 0 until nativeListeners.length()) {
+                val item = nativeListeners.optJSONObject(i) ?: continue
+                val extId = item.optString("extensionId")
+                val listenerId = item.optString("listenerId")
+                val sub = list.firstOrNull {
+                    it.extensionId.equals(extId, ignoreCase = true) &&
+                        (it.listenerId ?: "") == listenerId
+                } ?: continue
+                // C++ KiwiWebRequestFilter does not store `incognito`; enforce it strictly in Kotlin.
+                val incognitoFilter = sub.filter.incognito
+                if (incognitoFilter != null && incognitoFilter != request.isPrivate) continue
+                val dedupeKey = "${sub.extensionId.lowercase()}|${sub.listenerId ?: ""}"
+                if (seen.add(dedupeKey)) {
+                    matched.add(sub)
+                }
+            }
+            return matched
+        }
         return list.filter { it.filter.matches(request) }
     }
 
@@ -162,6 +207,13 @@ class WebRequestSubscriptionRegistry {
      * Clears all subscriptions.
      */
     fun clear() {
+        val allExtensions = subscriptions.values
+            .flatten()
+            .map { it.extensionId.lowercase().trim() }
+            .toSet()
         subscriptions.clear()
+        for (extId in allExtensions) {
+            com.swift.browser.extensionengine.nativecore.NativeExtensionCoreBridge.webRequestRemoveAllForExtension(extId)
+        }
     }
 }

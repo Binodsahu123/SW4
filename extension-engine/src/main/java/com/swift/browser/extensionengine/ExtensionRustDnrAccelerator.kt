@@ -88,16 +88,19 @@ class ExtensionRustDnrAccelerator(
                     var hasAny = false
                     for (compiled in snapshot.compiledRules) {
                         if (!compiled.isRustOffloadableBlock) continue
-                        val line = toAbpBlockFilterOrNull(compiled.rule) ?: continue
-                        val projectedBytes = builder.length + line.length + 1
-                        if (projectedBytes > maxOffloadedPayloadBytes) {
-                            budgetExceeded = true
-                            break
+                        val lines = toAbpBlockFilters(compiled.rule) ?: continue
+                        for (line in lines) {
+                            val projectedBytes = builder.length + line.length + 1
+                            if (projectedBytes > maxOffloadedPayloadBytes) {
+                                budgetExceeded = true
+                                break
+                            }
+                            if (builder.isNotEmpty()) builder.append('\n')
+                            builder.append(line)
+                            offloadedCount++
+                            hasAny = true
                         }
-                        if (builder.isNotEmpty()) builder.append('\n')
-                        builder.append(line)
-                        offloadedCount++
-                        hasAny = true
+                        if (budgetExceeded) break
                     }
                     if (budgetExceeded) break
                     if (hasAny) {
@@ -278,31 +281,20 @@ class ExtensionRustDnrAccelerator(
 
         /**
          * Converts a subset of Chrome DNR `block` rules that have exact 1:1 ABP semantics into
-         * an `adblock-rust` filter line, or returns `null` so the rule stays in Kotlin evaluation.
+         * one or more `adblock-rust` filter lines, or returns `null` so the rule stays in Kotlin.
+         *
+         * Notably preserves exact Chrome priority semantics by keeping `allow` rules, `regexFilter`,
+         * HTTP-method rules, `domains`, and `excludedRequestDomains` in exact Kotlin evaluation,
+         * while safely expanding simple `requestDomains` lists into `||domain^` ABP rules.
          */
-        fun toAbpBlockFilterOrNull(rule: DnrRule): String? {
+        fun toAbpBlockFilters(rule: DnrRule): List<String>? {
             if (!rule.action.type.equals("block", ignoreCase = true)) return null
             val cond = rule.condition
 
-            // Keep regex, requestDomains/domains, and HTTP-method rules in exact Kotlin matcher.
             if (cond.regexFilter != null) return null
             if (cond.requestMethods.isNotEmpty() || cond.excludedRequestMethods.isNotEmpty()) return null
             if (cond.domains.isNotEmpty() || cond.excludedDomains.isNotEmpty()) return null
-            if (cond.requestDomains.isNotEmpty() || cond.excludedRequestDomains.isNotEmpty()) return null
-
-            val rawPattern = cond.urlFilter?.takeIf { it.isNotEmpty() } ?: "*"
-            // Reject characters/delimiters that could alter ABP filter parsing (regex, options, cosmetic).
-            if (rawPattern.contains('$') || rawPattern.contains('#') ||
-                rawPattern.contains('\n') || rawPattern.contains('\r')
-            ) {
-                return null
-            }
-            if (rawPattern.startsWith("/") && rawPattern.endsWith("/")) {
-                // Prevent ABP from treating `/foo/` as a regex filter instead of literal substring.
-                return null
-            }
-            // In ABP, rules starting with @@ are exception rules; keep literal "@@" urlFilters in Kotlin.
-            if (rawPattern.startsWith("@@") || rawPattern.startsWith("!")) return null
+            if (cond.excludedRequestDomains.isNotEmpty()) return null
 
             val options = ArrayList<String>(4)
             if (cond.isUrlFilterCaseSensitive) {
@@ -345,11 +337,46 @@ class ExtensionRustDnrAccelerator(
                 options.add("domain=${domainEntries.joinToString("|")}")
             }
 
-            return if (options.isEmpty()) {
-                rawPattern
-            } else {
-                "$rawPattern$${options.joinToString(",")}"
+            val suffix = if (options.isEmpty()) "" else "$${options.joinToString(",")}"
+            val rawPattern = cond.urlFilter?.takeIf { it.isNotEmpty() } ?: "*"
+
+            // Safe exact 1:1 expansion for `requestDomains` when `urlFilter` is wildcard/omitted.
+            if (cond.requestDomains.isNotEmpty()) {
+                if (rawPattern != "*") return null
+                val out = ArrayList<String>(cond.requestDomains.size)
+                for (d in cond.requestDomains) {
+                    val clean = d.lowercase().trim().removePrefix(".")
+                    if (clean.isEmpty() || clean.contains('/') || clean.contains('*') ||
+                        clean.contains('$') || clean.contains('#') || clean.contains('|') ||
+                        clean.contains('^') || clean.contains('\n') || clean.contains('\r')
+                    ) {
+                        return null
+                    }
+                    out.add("||$clean^$suffix")
+                }
+                return out
             }
+
+            // Reject characters/delimiters that could alter ABP filter parsing (regex, options, cosmetic).
+            if (rawPattern.contains('$') || rawPattern.contains('#') ||
+                rawPattern.contains('\n') || rawPattern.contains('\r')
+            ) {
+                return null
+            }
+            if (rawPattern.startsWith("/") && rawPattern.endsWith("/")) {
+                return null
+            }
+            if (rawPattern.startsWith("@@") || rawPattern.startsWith("!")) return null
+
+            return listOf("$rawPattern$suffix")
+        }
+
+        /**
+         * Backwards-compatible single-line helper; returns `null` if the rule expands to multiple
+         * ABP lines or must stay in Kotlin evaluation.
+         */
+        fun toAbpBlockFilterOrNull(rule: DnrRule): String? {
+            return toAbpBlockFilters(rule)?.singleOrNull()
         }
     }
 }

@@ -45,6 +45,7 @@ class ExtensionDnrAdapter(
         val cleanId = extensionId.lowercase().trim()
         val hasDiskStatic = staticRulesetDescriptors.containsKey(cleanId)
         ruleStore.deactivateExtension(extensionId, unloadStaticRules = hasDiskStatic)
+        com.swift.browser.extensionengine.nativecore.NativeExtensionCoreBridge.dnrClearExtension(cleanId)
         matchedRulesHistory.remove(cleanId)
         clearDecisionCache()
         scheduleRustRebuild()
@@ -178,8 +179,14 @@ class ExtensionDnrAdapter(
                 if (nestedQuantifier.containsMatchIn(regex) || regex.contains("*+") || regex.contains("++")) {
                     JSONObject().put("isSupported", false).put("reason", "catastrophic_backtracking")
                 } else {
-                    Regex(regex, if (isCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
-                    JSONObject().put("isSupported", true)
+                    val nativeSupported = com.swift.browser.extensionengine.nativecore.NativeExtensionCoreBridge
+                        .dnrIsRegexSupported(regex, isCaseSensitive)
+                    if (nativeSupported == false) {
+                        JSONObject().put("isSupported", false).put("reason", "syntax_error")
+                    } else {
+                        Regex(regex, if (isCaseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
+                        JSONObject().put("isSupported", true)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -877,6 +884,11 @@ class ExtensionDnrAdapter(
         if (filter.indexOf('*') < 0 && filter.indexOf('^') < 0 && filter.indexOf('|') < 0) {
             return targetUrl.contains(filter)
         }
+
+        // Delegate complex DNR pattern matching (`||`, `|`, `^`, `*`) to C++ KiwiDnrMatcher when loaded.
+        com.swift.browser.extensionengine.nativecore.NativeExtensionCoreBridge
+            .dnrMatchesUrlFilter(rawFilter, url, caseSensitive)
+            ?.let { return it }
 
         var patternStart = 0
         var patternEnd = filter.length

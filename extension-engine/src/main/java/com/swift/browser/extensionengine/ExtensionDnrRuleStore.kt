@@ -561,7 +561,7 @@ class ExtensionDnrRuleStore(private val context: Context? = null) {
                         excludedResourceTypeSet = exResourceTypes,
                         requestMethodSet = requestMethods,
                         excludedRequestMethodSet = exRequestMethods,
-                        isRustOffloadableBlock = ExtensionRustDnrAccelerator.toAbpBlockFilterOrNull(rule) != null
+                        isRustOffloadableBlock = ExtensionRustDnrAccelerator.toAbpBlockFilters(rule) != null
                     )
                 )
             } catch (e: Exception) {
