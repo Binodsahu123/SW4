@@ -308,6 +308,12 @@ fun DeveloperConsolePanel(
                                 put("timestamp", System.currentTimeMillis())
                                 put("installedExtensionsCount", uiState.installedExtensions.size)
                                 put("enabledExtensionsCount", uiState.enabledExtensions.size)
+                                if (fatalCrashText.isNotEmpty()) {
+                                    put("fatalCrashLog", fatalCrashText)
+                                }
+                                if (v8BreadcrumbText.isNotEmpty()) {
+                                    put("v8CrashBreadcrumb", v8BreadcrumbText)
+                                }
                                 val eventsArray = JSONArray()
                                 events.takeLast(100).forEach { ev ->
                                     eventsArray.put(JSONObject().apply {
@@ -332,10 +338,23 @@ fun DeveloperConsolePanel(
                                 }
                                 put("recentEvents", eventsArray)
                             }
-                            clipboardManager.setText(AnnotatedString(reportJson.toString(2)))
-                            Toast.makeText(context, "Diagnostics JSON copied to clipboard", Toast.LENGTH_SHORT).show()
+                            val reportText = reportJson.toString(2)
+                            clipboardManager.setText(AnnotatedString(reportText))
+                            val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Swift Browser Extension Crash Report")
+                                putExtra(android.content.Intent.EXTRA_TEXT, reportText)
+                            }
+                            val launched = runCatching {
+                                context.startActivity(
+                                    android.content.Intent.createChooser(shareIntent, "Share / Email Crash Log")
+                                )
+                            }.isSuccess
+                            if (!launched) {
+                                Toast.makeText(context, "Diagnostics JSON copied to clipboard", Toast.LENGTH_SHORT).show()
+                            }
                         }) {
-                            Icon(Icons.Default.Share, contentDescription = "Export Diagnostics Report")
+                            Icon(Icons.Default.Share, contentDescription = "Share / Email Crash Report")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
