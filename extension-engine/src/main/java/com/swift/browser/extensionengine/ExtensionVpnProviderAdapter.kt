@@ -64,7 +64,13 @@ class ExtensionVpnProviderAdapter(
                 if (needsConsent) {
                     throw SecurityException("VPN_CONSENT_REQUIRED: User must approve Android VpnService permission before sending tunnel packets")
                 }
-                throw UnsupportedOperationException("VPN_TUNNEL_INTERFACE_NOT_ACTIVE: No active VpnService TUN descriptor")
+                if (!SwiftExtensionVpnService.isTunnelActive()) {
+                    throw UnsupportedOperationException("VPN_TUNNEL_INTERFACE_NOT_ACTIVE: Call connect/start SwiftExtensionVpnService first")
+                }
+                val bytes = ExtensionSocketsAdapter.decodePayloadBytes(args.opt(0))
+                val written = SwiftExtensionVpnService.writePacket(bytes)
+                if (!written) throw IllegalStateException("VPN_PACKET_WRITE_FAILED")
+                JSONObject().put("bytesSent", bytes.size)
             }
             else -> throw UnsupportedOperationException("Unsupported vpnProvider API: $api")
         }
