@@ -103,6 +103,18 @@ class ExtensionJsBridgeRouter(
     private val resolvedTabCaptureAdapter: ExtensionTabCaptureAdapter by lazy {
         ExtensionTabCaptureAdapter(registry)
     }
+    private val resolvedAudioAdapter: ExtensionAudioAdapter by lazy {
+        ExtensionAudioAdapter(appCtx, registry)
+    }
+    private val resolvedBluetoothAdapter: ExtensionBluetoothAdapter by lazy {
+        ExtensionBluetoothAdapter(appCtx, registry)
+    }
+    private val resolvedUsbHidSerialAdapter: ExtensionUsbHidSerialAdapter by lazy {
+        ExtensionUsbHidSerialAdapter(appCtx, registry)
+    }
+    private val resolvedDeviceMediaAdapter: ExtensionDeviceMediaAdapter by lazy {
+        ExtensionDeviceMediaAdapter(appCtx, registry)
+    }
     private val resolvedDebuggerAdapter: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter by lazy {
         debuggerAdapter ?: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter(
             tabEngine = tabsAdapter.tabEngine,
@@ -1234,6 +1246,26 @@ class ExtensionJsBridgeRouter(
             resolvedTabCaptureAdapter.canHandle(api) -> {
                 verifyApiPermission(extId, "tabCapture")
                 resolvedTabCaptureAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedAudioAdapter.canHandle(api) -> {
+                verifyApiPermission(extId, "audio")
+                resolvedAudioAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedBluetoothAdapter.canHandle(api) -> {
+                verifyApiPermission(extId, "bluetooth")
+                resolvedBluetoothAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedUsbHidSerialAdapter.canHandle(api) -> {
+                verifyApiPermission(extId, api.substringBefore('.'))
+                resolvedUsbHidSerialAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedDeviceMediaAdapter.canHandle(api) -> {
+                verifyApiPermission(extId, api.substringBefore('.'))
+                resolvedDeviceMediaAdapter.handleCall(sender, api, args)
             }
 
             resolvedPlatformApisAdapter.canHandle(api) -> {
