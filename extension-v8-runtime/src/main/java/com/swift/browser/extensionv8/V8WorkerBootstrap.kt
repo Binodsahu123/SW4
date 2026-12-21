@@ -804,6 +804,14 @@ object V8WorkerBootstrap {
                             onChanged: __createEvent('cookies.onChanged')
                         },
                         scripting: {
+                            ExecutionWorld: {
+                                ISOLATED: 'ISOLATED',
+                                MAIN: 'MAIN'
+                            },
+                            StyleOrigin: {
+                                AUTHOR: 'AUTHOR',
+                                USER: 'USER'
+                            },
                             executeScript: function(injection, cb) { return __callHost('scripting.executeScript', [injection], cb); },
                             insertCSS: function(injection, cb) { return __callHost('scripting.insertCSS', [injection], cb); },
                             removeCSS: function(injection, cb) { return __callHost('scripting.removeCSS', [injection], cb); },
@@ -1211,6 +1219,42 @@ object V8WorkerBootstrap {
                         },
                         webRequest: {
                             MAX_HANDLER_BEHAVIOR_CHANGED_CALLS_PER_10_MINUTES: 20,
+                            ResourceType: {
+                                MAIN_FRAME: 'main_frame',
+                                SUB_FRAME: 'sub_frame',
+                                STYLESHEET: 'stylesheet',
+                                SCRIPT: 'script',
+                                IMAGE: 'image',
+                                FONT: 'font',
+                                OBJECT: 'object',
+                                XMLHTTPREQUEST: 'xmlhttprequest',
+                                PING: 'ping',
+                                CSP_REPORT: 'csp_report',
+                                MEDIA: 'media',
+                                WEBSOCKET: 'websocket',
+                                WEBBUNDLE: 'webbundle',
+                                OTHER: 'other'
+                            },
+                            OnBeforeRequestOptions: {
+                                BLOCKING: 'blocking',
+                                REQUEST_BODY: 'requestBody'
+                            },
+                            OnBeforeSendHeadersOptions: {
+                                REQUEST_HEADERS: 'requestHeaders',
+                                BLOCKING: 'blocking',
+                                EXTRA_HEADERS: 'extraHeaders'
+                            },
+                            OnHeadersReceivedOptions: {
+                                BLOCKING: 'blocking',
+                                RESPONSE_HEADERS: 'responseHeaders',
+                                EXTRA_HEADERS: 'extraHeaders'
+                            },
+                            OnAuthRequiredOptions: {
+                                RESPONSE_HEADERS: 'responseHeaders',
+                                BLOCKING: 'blocking',
+                                ASYNC_BLOCKING: 'asyncBlocking',
+                                EXTRA_HEADERS: 'extraHeaders'
+                            },
                             handlerBehaviorChanged: function(cb) {
                                 var p = Promise.resolve();
                                 if (typeof cb === 'function') p.then(function() { cb(); });
