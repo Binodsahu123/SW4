@@ -152,6 +152,28 @@ class ExtensionProxyAdapter(
                         .header("Proxy-Authorization", credential)
                         .build()
                 }
+                .cookieJar(object : okhttp3.CookieJar {
+                    override fun saveFromResponse(url: okhttp3.HttpUrl, cookies: List<okhttp3.Cookie>) {
+                        if (cookies.isEmpty()) return
+                        val urlStr = url.toString()
+                        val cm = runCatching { android.webkit.CookieManager.getInstance() }.getOrNull() ?: return
+                        for (c in cookies) {
+                            runCatching { cm.setCookie(urlStr, c.toString()) }
+                        }
+                        runCatching { cm.flush() }
+                    }
+
+                    override fun loadForRequest(url: okhttp3.HttpUrl): List<okhttp3.Cookie> {
+                        val cm = runCatching { android.webkit.CookieManager.getInstance() }.getOrNull() ?: return emptyList()
+                        val header = runCatching { cm.getCookie(url.toString()) }.getOrNull().orEmpty()
+                        if (header.isBlank()) return emptyList()
+                        return header.split(";").mapNotNull { part ->
+                            val trimmed = part.trim()
+                            if (trimmed.isEmpty() || !trimmed.contains("=")) return@mapNotNull null
+                            runCatching { okhttp3.Cookie.parse(url, trimmed) }.getOrNull()
+                        }
+                    }
+                })
         }
     }
 

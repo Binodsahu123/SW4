@@ -94,11 +94,13 @@ class DefaultProfileManager : ProfileManager {
 
     override fun getProfileCookieManager(profileName: String): CookieManager? {
         val profileStore = ProfileStore.getInstance()
+        val isDefault = profileName == Profile.DEFAULT_PROFILE_NAME || profileName.equals("default", ignoreCase = true)
+        val canonicalName = if (isDefault) Profile.DEFAULT_PROFILE_NAME else profileName
         // Strict isolation: default profile can be auto-created, but private profiles are GET existing only!
-        val profile = if (profileName == Profile.DEFAULT_PROFILE_NAME || profileName == "default") {
-            profileStore.getProfile(profileName) ?: profileStore.getOrCreateProfile(profileName)
+        val profile = if (isDefault) {
+            profileStore.getProfile(canonicalName) ?: profileStore.getOrCreateProfile(canonicalName)
         } else {
-            profileStore.getProfile(profileName)
+            profileStore.getProfile(canonicalName)
         }
         return profile?.cookieManager
     }
@@ -120,8 +122,8 @@ class CookieEngineImpl(
     private val changeListeners = java.util.concurrent.CopyOnWriteArraySet<OnCookieChangeListener>()
 
     private fun resolveCookieManager(profileName: String?): CookieManager? {
-        if (profileName.isNullOrEmpty() || profileName == "default" || profileName == Profile.DEFAULT_PROFILE_NAME) {
-            return getProfileCookieManager("default") ?: defaultCookieManager
+        if (profileName.isNullOrEmpty() || profileName.equals("default", ignoreCase = true) || profileName == Profile.DEFAULT_PROFILE_NAME) {
+            return getProfileCookieManager(Profile.DEFAULT_PROFILE_NAME) ?: defaultCookieManager
         }
         // Strict rule: return profile CookieManager or null if profile deleted/unsupported. NEVER fallback to default!
         return getProfileCookieManager(profileName)
