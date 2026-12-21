@@ -440,31 +440,71 @@ bool V8ExtensionContext::ImportScriptsSync(const std::vector<std::string>& scrip
         if (!v8::ScriptCompiler::Compile(context, &compilerSource).ToLocal(&script)) {
             const std::string compileErr = FormatException(m_isolate, context, tryCatch);
             bool recovered = false;
-            if (compileErr.find("Invalid property name") != std::string::npos &&
-                source.find("\\p{Extended_Pictographic}") != std::string::npos) {
-                // Bundled V8/ICU lacks the Extended_Pictographic property table; substitute the
-                // equivalent Unicode emoji range in memory only so MV3 workers compile cleanly.
+            std::string retryErr;
+            if (compileErr.find("Invalid property name") != std::string::npos ||
+                compileErr.find("Extended_Pictographic") != std::string::npos) {
+                // Bundled V8/ICU lacks the Extended_Pictographic Unicode property table.
+                // Patch in memory only (both literal /.../gu and character-class [...]).
                 std::string patched = source;
                 const std::string needle = "\\p{Extended_Pictographic}";
-                const std::string replacement =
-                    "[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{2300}-\\u{23FF}\\u{2B00}-\\u{2BFF}\\u{FE0F}]";
+                const std::string innerRange =
+                    "\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{2300}-\\u{23FF}\\u{2B00}-\\u{2BFF}\\u{FE0F}";
+                const std::string outerClass = "[" + innerRange + "]";
                 size_t pos = 0;
                 while ((pos = patched.find(needle, pos)) != std::string::npos) {
-                    patched.replace(pos, needle.size(), replacement);
-                    pos += replacement.size();
+                    // Detect whether this occurrence is inside an unclosed `[` character class.
+                    bool inCharClass = false;
+                    for (size_t back = pos; back > 0; --back) {
+                        const char c = patched[back - 1];
+                        if (c == '\n' || c == '/') break;
+                        const bool escaped = (back >= 2 && patched[back - 2] == '\\');
+                        if (!escaped && c == ']') break;
+                        if (!escaped && c == '[') { inCharClass = true; break; }
+                    }
+                    const std::string& rep = inCharClass ? innerRange : outerClass;
+                    patched.replace(pos, needle.size(), rep);
+                    pos += rep.size();
                 }
                 v8::Local<v8::String> patchedText;
-                if (v8::String::NewFromUtf8(m_isolate, patched.c_str(), v8::NewStringType::kNormal).ToLocal(&patchedText)) {
+                if (patched != source &&
+                    v8::String::NewFromUtf8(m_isolate, patched.c_str(), v8::NewStringType::kNormal).ToLocal(&patchedText)) {
                     v8::ScriptCompiler::Source patchedSource(patchedText, origin);
                     v8::TryCatch retryCatch(m_isolate);
                     if (v8::ScriptCompiler::Compile(context, &patchedSource).ToLocal(&script)) {
                         LOGI("importScripts recovered Extended_Pictographic regex in %s", relative.c_str());
                         recovered = true;
+                    } else {
+                        retryErr = FormatException(m_isolate, context, retryCatch);
+                    }
+                }
+                // Also handle double-escaped string patterns if first pass didn't recover
+                if (!recovered) {
+                    const std::string needleEsc = "\\\\p{Extended_Pictographic}";
+                    std::string patched2 = patched;
+                    size_t p2 = 0;
+                    while ((p2 = patched2.find(needleEsc, p2)) != std::string::npos) {
+                        const std::string repEsc =
+                            "[\\\\u{1F000}-\\\\u{1FAFF}\\\\u{2600}-\\\\u{27BF}\\\\u{2300}-\\\\u{23FF}\\\\u{2B00}-\\\\u{2BFF}\\\\u{FE0F}]";
+                        patched2.replace(p2, needleEsc.size(), repEsc);
+                        p2 += repEsc.size();
+                    }
+                    v8::Local<v8::String> patchedText2;
+                    if (patched2 != patched &&
+                        v8::String::NewFromUtf8(m_isolate, patched2.c_str(), v8::NewStringType::kNormal).ToLocal(&patchedText2)) {
+                        v8::ScriptCompiler::Source patchedSource2(patchedText2, origin);
+                        v8::TryCatch retryCatch2(m_isolate);
+                        if (v8::ScriptCompiler::Compile(context, &patchedSource2).ToLocal(&script)) {
+                            LOGI("importScripts recovered double-escaped Extended_Pictographic in %s", relative.c_str());
+                            recovered = true;
+                        } else {
+                            retryErr = FormatException(m_isolate, context, retryCatch2);
+                        }
                     }
                 }
             }
             if (!recovered) {
-                const std::string message = std::string("importScripts compile error in ") + relative + ": " + compileErr;
+                const std::string message = std::string("importScripts compile error in ") + relative + ": " +
+                    compileErr + (retryErr.empty() ? "" : (" [retry failed: " + retryErr + "]"));
                 LOGE("%s", message.c_str());
                 DispatchWorkerError(m_extensionId, m_generationId, message);
                 tryCatch.ReThrow();
