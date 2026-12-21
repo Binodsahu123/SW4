@@ -33,7 +33,7 @@ class BookmarkEngineImpl(
     private val repository = BookmarkRepository(database.bookmarkDao())
 
     override val bookmarks: StateFlow<List<Bookmark>> = repository.getBookmarksFlow()
-        .stateIn(scope, SharingStarted.Lazily, emptyList())
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     override fun init(context: Context) {
         BookmarkDatabase.getDatabase(context)

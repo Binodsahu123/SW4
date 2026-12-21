@@ -491,7 +491,7 @@ open class BrowserViewModel(
     val history: kotlinx.coroutines.flow.StateFlow<List<com.swift.browser.historyengine.HistoryItem>> by lazy {
         historyEngine.getHistoryFlow().stateIn(
             viewModelScope,
-            SharingStarted.Lazily,
+            SharingStarted.Eagerly,
             emptyList()
         )
     }

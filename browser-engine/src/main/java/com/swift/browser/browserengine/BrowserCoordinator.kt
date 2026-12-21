@@ -317,9 +317,12 @@ fun TtsControlPanel(
 @Composable
 fun SslCertificateDialog(
     url: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    sslCertificate: android.net.http.SslCertificate? = null
 ) {
-    val domain = remember(url) {
+    val domain = remember(url, sslCertificate) {
+        val certCn = sslCertificate?.issuedTo?.cName?.takeIf { it.isNotBlank() }
+        if (certCn != null) return@remember certCn
         try {
             val uri = java.net.URI(url)
             val host = uri.host ?: ""
@@ -329,16 +332,32 @@ fun SslCertificateDialog(
         }
     }
 
-    val issuedBy = when {
-        domain.contains("google", ignoreCase = true) -> "Google Trust Services LLC"
-        domain.contains("wikipedia", ignoreCase = true) -> "DigiCert SHA2 Secure Server CA"
-        domain.contains("github", ignoreCase = true) -> "DigiCert SHA2 Extended Validation Server CA"
-        else -> "Let's Encrypt Authority X3"
+    val isSecure = url.startsWith("https://", ignoreCase = true) && sslCertificate != null
+    val dateFormat = remember { java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.getDefault()) }
+
+    val issuedBy = remember(sslCertificate) {
+        sslCertificate?.issuedBy?.let { d ->
+            d.oName?.takeIf { it.isNotBlank() } ?: d.cName?.takeIf { it.isNotBlank() }
+        } ?: "Unavailable (no live TLS certificate)"
     }
 
-    val validFrom = "Jan 1, 2026"
-    val validTo = "Dec 31, 2026"
-    val fingerprint = "SHA-256: 4C:2E:85:AB:58:34:CA:EA:0A:8B:D0:D9:6A:01:21:44:83:BE:9C:5F:FB:03:DC:B5:E9:19:28:CD:F2:75:DE:9E"
+    val validFrom = remember(sslCertificate) {
+        sslCertificate?.validNotBeforeDate?.let { dateFormat.format(it) } ?: "Unavailable"
+    }
+    val validTo = remember(sslCertificate) {
+        sslCertificate?.validNotAfterDate?.let { dateFormat.format(it) } ?: "Unavailable"
+    }
+    val fingerprint = remember(sslCertificate) {
+        val encoded = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            runCatching { sslCertificate?.x509Certificate?.encoded }.getOrNull()
+        } else null
+        if (encoded != null) {
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(encoded)
+            "SHA-256: " + digest.joinToString(":") { "%02X".format(it) }
+        } else {
+            "Unavailable"
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -347,17 +366,25 @@ fun SslCertificateDialog(
                 Icon(
                     imageVector = Icons.Default.Lock,
                     contentDescription = null,
-                    tint = Color(0xFF4CAF50),
+                    tint = if (isSecure) Color(0xFF4CAF50) else Color(0xFFEF4444),
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Connection is secure", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (isSecure) "Connection is secure" else "Certificate unavailable",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Your information (for example, passwords or credit card numbers) is private when it is sent to this site.",
+                    text = if (isSecure) {
+                        "Your information (for example, passwords or credit card numbers) is private when it is sent to this site."
+                    } else {
+                        "No verified TLS certificate is currently attached to this page."
+                    },
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
