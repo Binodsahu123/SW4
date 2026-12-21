@@ -94,6 +94,15 @@ class ExtensionJsBridgeRouter(
     private val resolvedPrivateApisAdapter: ExtensionPrivateApisAdapter by lazy {
         ExtensionPrivateApisAdapter(appCtx, registry, eventManager, onReloadRequested)
     }
+    private val resolvedNetworkingAdapter: ExtensionNetworkingAdapter by lazy {
+        ExtensionNetworkingAdapter(appCtx, registry, eventManager)
+    }
+    private val resolvedVpnProviderAdapter: ExtensionVpnProviderAdapter by lazy {
+        ExtensionVpnProviderAdapter(appCtx, registry, eventManager)
+    }
+    private val resolvedTabCaptureAdapter: ExtensionTabCaptureAdapter by lazy {
+        ExtensionTabCaptureAdapter(registry)
+    }
     private val resolvedDebuggerAdapter: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter by lazy {
         debuggerAdapter ?: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter(
             tabEngine = tabsAdapter.tabEngine,
@@ -1209,6 +1218,22 @@ class ExtensionJsBridgeRouter(
 
             resolvedPrivateApisAdapter.canHandle(api) -> {
                 resolvedPrivateApisAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedNetworkingAdapter.canHandle(api) -> {
+                val perm = if (api.startsWith("mdns.")) "mdns" else api.substringBeforeLast('.')
+                verifyApiPermission(extId, perm)
+                resolvedNetworkingAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedVpnProviderAdapter.canHandle(api) -> {
+                verifyApiPermission(extId, "vpnProvider")
+                resolvedVpnProviderAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedTabCaptureAdapter.canHandle(api) -> {
+                verifyApiPermission(extId, "tabCapture")
+                resolvedTabCaptureAdapter.handleCall(sender, api, args)
             }
 
             resolvedPlatformApisAdapter.canHandle(api) -> {
