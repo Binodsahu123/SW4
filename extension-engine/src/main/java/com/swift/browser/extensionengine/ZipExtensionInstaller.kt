@@ -16,9 +16,9 @@ class ZipExtensionInstaller(
     private val registry: ExtensionRegistry? = null
 ) {
     companion object {
-        private const val MAX_PACKAGE_BYTES = 512L * 1024L * 1024L
+        private const val MAX_PACKAGE_BYTES = 1024L * 1024L * 1024L // 1 GiB total (aligned with ExtensionPackageVerifier)
         private const val MAX_ZIP_ENTRIES = 50_000
-        private const val MAX_ENTRY_BYTES = 256L * 1024L * 1024L
+        private const val MAX_ENTRY_BYTES = 512L * 1024L * 1024L // 512 MiB single entry (streamed to disk)
         private const val TRANSACTION_VERSION = 1
         private const val TRANSACTION_DIR = "extension-install-transactions"
 

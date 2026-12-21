@@ -69,7 +69,7 @@ object ExtensionPackageVerifier {
 
     private const val MAX_ZIP_ENTRIES = 50000
     private const val MAX_UNCOMPRESSED_SIZE_BYTES = 1024 * 1024 * 1024L // 1 GB
-    private const val MAX_ENTRY_SIZE_BYTES = 256 * 1024 * 1024L // 256 MB
+    private const val MAX_ENTRY_SIZE_BYTES = 512 * 1024 * 1024L // 512 MB (aligned with ZipExtensionInstaller)
     private const val MAX_COMPRESSION_RATIO = 100.0
 
     fun verifyPackage(
