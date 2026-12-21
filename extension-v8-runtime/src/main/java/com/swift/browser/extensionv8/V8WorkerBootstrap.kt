@@ -1843,9 +1843,71 @@ object V8WorkerBootstrap {
 
                     if (typeof global.performance === 'undefined') {
                         var __perfStart = Date.now();
+                        var __perfEntries = [];
                         global.performance = {
                             timeOrigin: __perfStart,
-                            now: function() { return Date.now() - __perfStart; }
+                            now: function() { return Date.now() - __perfStart; },
+                            mark: function(name, options) {
+                                var entry = {
+                                    name: String(name || ''),
+                                    entryType: 'mark',
+                                    startTime: (options && typeof options.startTime === 'number') ? options.startTime : (Date.now() - __perfStart),
+                                    duration: 0,
+                                    detail: (options && options.detail !== undefined) ? options.detail : null,
+                                    toJSON: function() { return { name: this.name, entryType: this.entryType, startTime: this.startTime, duration: this.duration, detail: this.detail }; }
+                                };
+                                __perfEntries.push(entry);
+                                if (__perfEntries.length > 500) __perfEntries.shift();
+                                return entry;
+                            },
+                            measure: function(name, startOrOptions, endMark) {
+                                var nowVal = Date.now() - __perfStart;
+                                var startTime = 0;
+                                var endTime = nowVal;
+                                var detail = null;
+                                var findMark = function(mName) {
+                                    for (var i = __perfEntries.length - 1; i >= 0; i--) {
+                                        if (__perfEntries[i].name === mName) return __perfEntries[i].startTime;
+                                    }
+                                    return 0;
+                                };
+                                if (typeof startOrOptions === 'string') {
+                                    startTime = findMark(startOrOptions);
+                                    if (typeof endMark === 'string') endTime = findMark(endMark);
+                                } else if (startOrOptions && typeof startOrOptions === 'object') {
+                                    detail = startOrOptions.detail !== undefined ? startOrOptions.detail : null;
+                                    if (typeof startOrOptions.start === 'number') startTime = startOrOptions.start;
+                                    else if (typeof startOrOptions.start === 'string') startTime = findMark(startOrOptions.start);
+                                    if (typeof startOrOptions.end === 'number') endTime = startOrOptions.end;
+                                    else if (typeof startOrOptions.end === 'string') endTime = findMark(startOrOptions.end);
+                                    else if (typeof startOrOptions.duration === 'number') endTime = startTime + startOrOptions.duration;
+                                }
+                                var entry = {
+                                    name: String(name || ''),
+                                    entryType: 'measure',
+                                    startTime: startTime,
+                                    duration: Math.max(0, endTime - startTime),
+                                    detail: detail,
+                                    toJSON: function() { return { name: this.name, entryType: this.entryType, startTime: this.startTime, duration: this.duration, detail: this.detail }; }
+                                };
+                                __perfEntries.push(entry);
+                                if (__perfEntries.length > 500) __perfEntries.shift();
+                                return entry;
+                            },
+                            clearMarks: function(name) {
+                                __perfEntries = __perfEntries.filter(function(e) { return e.entryType !== 'mark' || (name !== undefined && e.name !== name); });
+                            },
+                            clearMeasures: function(name) {
+                                __perfEntries = __perfEntries.filter(function(e) { return e.entryType !== 'measure' || (name !== undefined && e.name !== name); });
+                            },
+                            getEntries: function() { return __perfEntries.slice(); },
+                            getEntriesByName: function(name, type) {
+                                return __perfEntries.filter(function(e) { return e.name === name && (!type || e.entryType === type); });
+                            },
+                            getEntriesByType: function(type) {
+                                return __perfEntries.filter(function(e) { return e.entryType === type; });
+                            },
+                            toJSON: function() { return { timeOrigin: __perfStart }; }
                         };
                     }
 
