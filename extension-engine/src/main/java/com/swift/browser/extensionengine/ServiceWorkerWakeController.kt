@@ -242,6 +242,11 @@ class ServiceWorkerWakeController(
 
                 if (state.isRunningLike()) {
                     event?.generationId = worker.workerGenerationId
+                    if (!worker.isThreeLayerReady()) {
+                        // Layer 3 (native V8 worker thread) is not confirmed ready yet.
+                        // Keep the event queued; beginStart()/markStarted() will flush it.
+                        return
+                    }
                     if (event != null) {
                         dispatch(id)
                     } else {
@@ -448,6 +453,13 @@ class ServiceWorkerWakeController(
     private fun dispatch(id: String) {
         try {
             val worker = serviceWorkerRegistry.getWorker(id) ?: return
+            if (!worker.isThreeLayerReady()) {
+                Log.d(
+                    TAG,
+                    "dispatch($id) deferred: 3-layer gate not ready (registered=${worker.isRegisteredOnDisk()}, browser=${worker.isBrowserStarted()}, renderer=${worker.isRendererReady()})"
+                )
+                return
+            }
             val ext = extensionRegistry.getExtension(id) ?: return
             val backend = selectBackend(ext)
             val generation = worker.workerGenerationId
@@ -482,6 +494,8 @@ class ServiceWorkerWakeController(
             ) { ok ->
                 Log.i("CRASH_BOUNDARY", "[CRASH_BOUNDARY] Stage: first lifecycle event dispatch | Status: ${if (ok) "SUCCESS" else "ERROR"} | Extension: $id | Generation: $generation | Event: ${event.eventName} | Success: $ok")
                 main.post {
+                    val lock = locks.computeIfAbsent(id) { Any() }
+                    synchronized(lock) {
                     try {
                         worker.removeKeepalive(keepaliveHandle)
 
@@ -525,6 +539,7 @@ class ServiceWorkerWakeController(
                             t
                         )
                         completeEvent(id, event.eventId, false)
+                    }
                     }
                 }
             }
