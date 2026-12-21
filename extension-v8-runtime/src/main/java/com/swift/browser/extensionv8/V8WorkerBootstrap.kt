@@ -592,7 +592,12 @@ object V8WorkerBootstrap {
                             onSuspendCanceled: __createEvent('runtime.onSuspendCanceled'),
                             onMessageExternal: __createEvent('runtime.onMessageExternal'),
                             onConnectExternal: __createEvent('runtime.onConnectExternal'),
-                            onUpdateAvailable: __createEvent('runtime.onUpdateAvailable')
+                            onConnectNative: __createEvent('runtime.onConnectNative'),
+                            onUpdateAvailable: __createEvent('runtime.onUpdateAvailable'),
+                            onRestartRequired: __createEvent('runtime.onRestartRequired'),
+                            onBrowserUpdateAvailable: __createEvent('runtime.onBrowserUpdateAvailable'),
+                            onUserScriptConnect: __createEvent('runtime.onUserScriptConnect'),
+                            onUserScriptMessage: __createEvent('runtime.onUserScriptMessage')
                         },
                         storage: {
                             local: {
@@ -926,7 +931,8 @@ object V8WorkerBootstrap {
                             remove: function(windowId, cb) { return __callHost('windows.remove', [windowId], cb); },
                             onCreated: __createEvent('windows.onCreated'),
                             onRemoved: __createEvent('windows.onRemoved'),
-                            onFocusChanged: __createEvent('windows.onFocusChanged')
+                            onFocusChanged: __createEvent('windows.onFocusChanged'),
+                            onBoundsChanged: __createEvent('windows.onBoundsChanged')
                         },
                         tabGroups: {
                             query: function(queryInfo, cb) {
@@ -935,7 +941,11 @@ object V8WorkerBootstrap {
                             },
                             get: function(groupId, cb) { return __callHost('tabGroups.get', [groupId], cb); },
                             update: function(groupId, updateInfo, cb) { return __callHost('tabGroups.update', [groupId, updateInfo || {}], cb); },
-                            move: function(groupId, moveInfo, cb) { return __callHost('tabGroups.move', [groupId, moveInfo || {}], cb); }
+                            move: function(groupId, moveInfo, cb) { return __callHost('tabGroups.move', [groupId, moveInfo || {}], cb); },
+                            onCreated: __createEvent('tabGroups.onCreated'),
+                            onMoved: __createEvent('tabGroups.onMoved'),
+                            onRemoved: __createEvent('tabGroups.onRemoved'),
+                            onUpdated: __createEvent('tabGroups.onUpdated')
                         },
                         sessions: {
                             restore: function(sessionId, cb) { return __callHost('sessions.restore', [sessionId], cb); },
@@ -946,7 +956,8 @@ object V8WorkerBootstrap {
                             getRecentlyClosed: function(filter, cb) {
                                 if (typeof filter === 'function') { cb = filter; filter = {}; }
                                 return __callHost('sessions.getRecentlyClosed', [filter || {}], cb);
-                            }
+                            },
+                            onChanged: __createEvent('sessions.onChanged')
                         },
                         declarativeNetRequest: {
                             DYNAMIC_RULESET_ID: '_dynamic',
@@ -1089,7 +1100,9 @@ object V8WorkerBootstrap {
                             onCompleted: __createEvent('webNavigation.onCompleted'),
                             onErrorOccurred: __createEvent('webNavigation.onErrorOccurred'),
                             onHistoryStateUpdated: __createEvent('webNavigation.onHistoryStateUpdated'),
-                            onReferenceFragmentUpdated: __createEvent('webNavigation.onReferenceFragmentUpdated')
+                            onReferenceFragmentUpdated: __createEvent('webNavigation.onReferenceFragmentUpdated'),
+                            onCreatedNavigationTarget: __createEvent('webNavigation.onCreatedNavigationTarget'),
+                            onTabReplaced: __createEvent('webNavigation.onTabReplaced')
                         },
                         offscreen: {
                             Reason: {
@@ -1165,7 +1178,8 @@ object V8WorkerBootstrap {
                             onInputStarted: __createEvent('omnibox.onInputStarted'),
                             onInputChanged: __createEvent('omnibox.onInputChanged'),
                             onInputEntered: __createEvent('omnibox.onInputEntered'),
-                            onInputCancelled: __createEvent('omnibox.onInputCancelled')
+                            onInputCancelled: __createEvent('omnibox.onInputCancelled'),
+                            onDeleteSuggestion: __createEvent('omnibox.onDeleteSuggestion')
                         },
                         commands: {
                             getAll: function(cb) { return __callHost('commands.getAll', [], cb); },

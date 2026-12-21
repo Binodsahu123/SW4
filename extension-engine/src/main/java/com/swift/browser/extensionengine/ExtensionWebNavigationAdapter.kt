@@ -167,6 +167,9 @@ class ExtensionWebNavigationAdapter(
     fun notifyCreatedNavigationTarget(sourceTabId: String, newTabId: String, url: String, isPrivate: Boolean = false) =
         stateMachine.onCreatedNavigationTarget(sourceTabId, newTabId, url, isPrivate)
 
+    fun notifyTabReplaced(replacedTabId: String, tabId: String, isPrivate: Boolean = false) =
+        stateMachine.onTabReplaced(replacedTabId, tabId, isPrivate)
+
     fun notifyReferenceFragmentUpdated(tabId: String, url: String, isPrivate: Boolean = false) =
         stateMachine.onReferenceFragmentUpdated(tabId, url, isPrivate)
 

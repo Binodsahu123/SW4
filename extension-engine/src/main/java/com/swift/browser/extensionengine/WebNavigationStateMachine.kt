@@ -379,6 +379,14 @@ class WebNavigationStateMachine(
         }, url, isPrivate)
     }
 
+    fun onTabReplaced(replacedTabId: String, tabId: String, isPrivate: Boolean = false) {
+        eventDispatcher("webNavigation.onTabReplaced", JSONObject().apply {
+            put("replacedTabId", TabIdMapper.getIntId(replacedTabId))
+            put("tabId", TabIdMapper.getIntId(tabId))
+            put("timeStamp", System.currentTimeMillis())
+        }, "", isPrivate)
+    }
+
     @Synchronized fun onReferenceFragmentUpdated(tabId: String, url: String, isPrivate: Boolean = false): Boolean {
         val frame = currentFrame(tabId, 0) ?: return false; frame.url = url; frame.origin = originOf(url)
         emit("webNavigation.onReferenceFragmentUpdated", frame, url, isPrivate) { p -> p.put("processId", 0); p.put("transitionType", "link"); p.put("transitionQualifiers", JSONArray().put("client_redirect")) }; return true
