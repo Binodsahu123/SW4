@@ -85,6 +85,15 @@ class ExtensionJsBridgeRouter(
     private val resolvedSocketsAdapter: ExtensionSocketsAdapter by lazy {
         ExtensionSocketsAdapter(registry, permissionAdapter, eventManager)
     }
+    private val resolvedPageCaptureAdapter: ExtensionPageCaptureAdapter by lazy {
+        ExtensionPageCaptureAdapter(appCtx, registry, permissionAdapter, tabsAdapter.tabEngine)
+    }
+    private val resolvedAppPlatformAdapter: ExtensionAppPlatformAdapter by lazy {
+        ExtensionAppPlatformAdapter(registry)
+    }
+    private val resolvedPrivateApisAdapter: ExtensionPrivateApisAdapter by lazy {
+        ExtensionPrivateApisAdapter(appCtx, registry, eventManager, onReloadRequested)
+    }
     private val resolvedDebuggerAdapter: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter by lazy {
         debuggerAdapter ?: com.swift.browser.extensionengine.chromedebugger.ChromeDebuggerAdapter(
             tabEngine = tabsAdapter.tabEngine,
@@ -1184,6 +1193,22 @@ class ExtensionJsBridgeRouter(
                 }
                 verifyApiPermission(extId, perm)
                 resolvedSocketsAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedPageCaptureAdapter.canHandle(api) -> {
+                val perm = if (api.startsWith("pageCapture.")) "pageCapture" else "processes"
+                verifyApiPermission(extId, perm)
+                resolvedPageCaptureAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedAppPlatformAdapter.canHandle(api) -> {
+                val perm = if (api.startsWith("fileSystem.")) "fileSystem" else "app.window"
+                verifyApiPermission(extId, perm)
+                resolvedAppPlatformAdapter.handleCall(sender, api, args)
+            }
+
+            resolvedPrivateApisAdapter.canHandle(api) -> {
+                resolvedPrivateApisAdapter.handleCall(sender, api, args)
             }
 
             resolvedPlatformApisAdapter.canHandle(api) -> {
