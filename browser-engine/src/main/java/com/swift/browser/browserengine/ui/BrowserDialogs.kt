@@ -390,6 +390,9 @@ fun SiteInfoBottomSheet(
     show: Boolean,
     url: String,
     title: String = "",
+    sslCertificate: android.net.http.SslCertificate? = null,
+    lastVisitedTimestamp: Long? = null,
+    visitCount: Int = 0,
     onDismiss: () -> Unit,
     onOpenSiteSettings: () -> Unit = {}
 ) {
@@ -496,10 +499,10 @@ fun SiteInfoBottomSheet(
 
             // Body depending on activeSubSheet
             when (activeSubSheet) {
-                "ssl" -> SslDetailSubSheet(url = url, host = host, isHttps = isHttps)
+                "ssl" -> SslDetailSubSheet(url = url, host = host, isHttps = isHttps, sslCertificate = sslCertificate)
                 "cookies" -> CookiesDetailSubSheet(url = url, host = host)
-                "permissions" -> PermissionsDetailSheet(host = host)
-                "history" -> HistoryDetailSubSheet(url = url, host = host)
+                "permissions" -> PermissionsDetailSheet(origin = url)
+                "history" -> HistoryDetailSubSheet(url = url, host = host, lastVisitedTimestamp = lastVisitedTimestamp, visitCount = visitCount)
                 "about" -> AboutPageSubSheet(url = url, host = host, title = title)
                 else -> MainSiteInfoContent(
                     url = url,
@@ -511,7 +514,7 @@ fun SiteInfoBottomSheet(
                     onOpenPermissions = { activeSubSheet = "permissions" },
                     onOpenHistory = { activeSubSheet = "history" },
                     onOpenAbout = { activeSubSheet = "about" },
-                    onOpenSiteSettings = onOpenSiteSettings
+                    onOpenSiteSettings = { activeSubSheet = "permissions" }
                 )
             }
         }
@@ -622,15 +625,50 @@ private fun MainSiteInfoContent(
 private fun SslDetailSubSheet(
     url: String,
     host: String,
-    isHttps: Boolean
+    isHttps: Boolean,
+    sslCertificate: android.net.http.SslCertificate? = null
 ) {
     val certResult = remember(url) {
         try {
             com.swift.browser.securityengine.SwiftSecurityEngine.checkCertificate(url)
         } catch (e: Exception) {
-            com.swift.browser.securityengine.CertificateCheckResult(isValid = isHttps)
+            com.swift.browser.securityengine.CertificateCheckResult(isValid = isHttps && sslCertificate != null)
         }
     }
+    val dateFmt = remember { java.text.SimpleDateFormat("MMM d, yyyy HH:mm", java.util.Locale.getDefault()) }
+    val liveSubject = remember(sslCertificate, certResult, host) {
+        sslCertificate?.issuedTo?.cName?.takeIf { it.isNotBlank() }
+            ?: certResult.subject.ifBlank { host }
+    }
+    val liveIssuer = remember(sslCertificate, certResult, isHttps) {
+        sslCertificate?.issuedBy?.let { d ->
+            d.oName?.takeIf { it.isNotBlank() } ?: d.cName?.takeIf { it.isNotBlank() }
+        } ?: certResult.issuer.ifBlank {
+            if (isHttps) "Unavailable (no live TLS certificate attached)" else "Unavailable (Insecure HTTP)"
+        }
+    }
+    val liveValidity = remember(sslCertificate) {
+        val from = sslCertificate?.validNotBeforeDate?.let { dateFmt.format(it) }
+        val to = sslCertificate?.validNotAfterDate?.let { dateFmt.format(it) }
+        if (from != null && to != null) "$from  →  $to" else "Unavailable"
+    }
+    val liveFingerprint = remember(sslCertificate) {
+        val encoded = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            runCatching { sslCertificate?.x509Certificate?.encoded }.getOrNull()
+        } else null
+        if (encoded != null) {
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(encoded)
+            "SHA-256: " + digest.joinToString(":") { "%02X".format(it) }
+        } else {
+            "Unavailable"
+        }
+    }
+    val isLiveValid = isHttps && sslCertificate != null && runCatching {
+        val now = System.currentTimeMillis()
+        val notBefore = sslCertificate.validNotBeforeDate?.time ?: 0L
+        val notAfter = sslCertificate.validNotAfterDate?.time ?: Long.MAX_VALUE
+        now in notBefore..notAfter
+    }.getOrDefault(true)
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -639,7 +677,7 @@ private fun SslDetailSubSheet(
         Surface(
             color = Color(0xFF0F172A),
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, Color(0xFF334155)),
+            border = BorderStroke(1.dp, if (isLiveValid) Color(0xFF10B981).copy(alpha = 0.5f) else Color(0xFF334155)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -652,36 +690,30 @@ private fun SslDetailSubSheet(
 
                 HorizontalDivider(color = Color(0xFF334155))
 
+                SslFieldRow(label = "Issued to (CN)", value = liveSubject)
+                SslFieldRow(label = "Issued by (CA)", value = liveIssuer)
                 SslFieldRow(
-                    label = "Issued to",
-                    value = certResult.subject.ifBlank { host }
+                    label = "Valid Period",
+                    value = liveValidity
                 )
-
-                SslFieldRow(
-                    label = "Issued by",
-                    value = certResult.issuer.ifBlank { if (isHttps) "Trusted Certificate Authority" else "Unavailable (Insecure HTTP)" }
-                )
-
                 SslFieldRow(
                     label = "Valid Status",
-                    value = if (certResult.isValid) "Valid Certificate" else if (isHttps) "Enforced HTTPS Connection" else "Invalid / Insecure Connection"
+                    value = when {
+                        !isHttps -> "Invalid / Insecure HTTP Connection"
+                        sslCertificate == null -> "No live TLS certificate loaded"
+                        isLiveValid -> "Verified Live TLS Certificate"
+                        else -> "Certificate Expired or Not Yet Valid"
+                    }
                 )
-
                 SslFieldRow(
-                    label = "Certificate Type",
-                    value = if (isHttps) "TLS 1.3 / SHA-256" else "HTTP / Plaintext (Unencrypted)"
+                    label = "SHA-256 Fingerprint",
+                    value = liveFingerprint
                 )
-
-                SslFieldRow(
-                    label = "Security Status",
-                    value = if (isHttps) "Protected by SecurityEngine" else "Insecure connection warning"
-                )
-
+                sslCertificate?.issuedBy?.uName?.takeIf { it.isNotBlank() }?.let { ou ->
+                    SslFieldRow(label = "Issuer Unit (OU)", value = ou)
+                }
                 if (certResult.error.isNotBlank()) {
-                    SslFieldRow(
-                        label = "Security Warning",
-                        value = certResult.error
-                    )
+                    SslFieldRow(label = "Security Warning", value = certResult.error)
                 }
             }
         }
@@ -784,13 +816,16 @@ private fun CookiesDetailSubSheet(
 
 @Composable
 private fun PermissionsDetailSheet(
-    host: String
+    origin: String
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val normalizedOrigin = remember(origin) {
+        com.swift.browser.permissionengine.OriginNormalizer.normalize(origin).ifBlank { origin }
+    }
     val viewModel = remember(context) { com.swift.browser.permissionengine.PermissionCenterViewModel(context.applicationContext) }
     
     com.swift.browser.permissionengine.ui.SitePermissionDetailScreen(
-        origin = host,
+        origin = normalizedOrigin,
         viewModel = viewModel,
         onBack = null
     )
@@ -799,8 +834,14 @@ private fun PermissionsDetailSheet(
 @Composable
 private fun HistoryDetailSubSheet(
     url: String,
-    host: String
+    host: String,
+    lastVisitedTimestamp: Long? = null,
+    visitCount: Int = 0
 ) {
+    val dateFmt = remember { java.text.SimpleDateFormat("MMM d, yyyy HH:mm", java.util.Locale.getDefault()) }
+    val lastVisitText = remember(lastVisitedTimestamp) {
+        lastVisitedTimestamp?.let { dateFmt.format(java.util.Date(it)) } ?: "Not recorded yet"
+    }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -816,7 +857,8 @@ private fun HistoryDetailSubSheet(
                 HorizontalDivider(color = Color(0xFF334155))
                 Text("Domain: $host", fontSize = 13.sp, color = Color.White)
                 Text("URL: $url", fontSize = 12.sp, color = Color(0xFF94A3B8), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text("Session Activity: Active in current tab", fontSize = 12.sp, color = Color(0xFF10B981))
+                Text("Last Visited: $lastVisitText", fontSize = 12.sp, color = Color(0xFF10B981))
+                Text("Total Visits: $visitCount", fontSize = 12.sp, color = Color(0xFF38BDF8))
             }
         }
     }

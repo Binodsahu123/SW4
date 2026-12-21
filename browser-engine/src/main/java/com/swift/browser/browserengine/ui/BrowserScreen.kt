@@ -2599,11 +2599,20 @@ fun BrowserScreen(
             )
         }
 
-        // Canonical Site Info Bottom Sheet
+        // Canonical Site Info Bottom Sheet (wired to live WebView TLS cert + real history record)
+        val activeSslCert = if (showSslDialog) {
+            runCatching { viewModel.tabEngine.getWebView(activeTab.id)?.certificate }.getOrNull()
+        } else null
+        val activeHistoryEntry = if (showSslDialog) {
+            historyList.firstOrNull { it.url == currentWebUrl }
+        } else null
         SiteInfoBottomSheet(
             show = showSslDialog,
             url = currentWebUrl,
             title = currentWebTitle,
+            sslCertificate = activeSslCert,
+            lastVisitedTimestamp = activeHistoryEntry?.timestamp,
+            visitCount = activeHistoryEntry?.visitCount ?: 0,
             onDismiss = { showSslDialog = false },
             onOpenSiteSettings = {
                 showSslDialog = false
