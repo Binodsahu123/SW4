@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 object KiwiExtensionUnpacker {
 
     private const val EXTRACTION_BUFFER_SIZE = 128 * 1024 // 128 KB fast I/O buffer
+    private const val LARGE_CRX_STREAM_THRESHOLD_BYTES = 8L * 1024L * 1024L // Stream CRX > 8 MiB without extra slice copy
     private const val HASH_BLOCK_SIZE = 4096 // Chromium _metadata/computed_hashes.json 4KB block size
     private const val MAX_INLINE_HASH_FILE_BYTES = 2 * 1024 * 1024L // 2 MB cap for fast install hashing
 
@@ -283,9 +284,41 @@ object KiwiExtensionUnpacker {
             return extractWithZipFile(archiveFile)
         }
 
-        // For CRX2/CRX3 payloads (zipOffset > 0), use zero-copy NIO FileChannel.transferTo into a sliced ZIP
-        // so Java's native C-backed ZipFile central-directory reader can unpack at maximum speed.
-        val slicedZip = File.createTempFile("kiwi_slice_", ".zip", context.cacheDir)
+        val payloadSize = (archiveFile.length() - zipOffset).coerceAtLeast(0L)
+
+        // For large CRX payloads (> 8 MiB), skip creating a full duplicate `kiwi_slice_*.zip`
+        // file on disk and stream-unpack directly after skipping `zipOffset` bytes.
+        if (payloadSize > LARGE_CRX_STREAM_THRESHOLD_BYTES) {
+            FileInputStream(archiveFile).use { fis ->
+                var remaining = zipOffset
+                while (remaining > 0L) {
+                    val skipped = fis.skip(remaining)
+                    if (skipped > 0L) {
+                        remaining -= skipped
+                    } else {
+                        if (fis.read() == -1) {
+                            throw ExtensionError.InstallerError.InvalidArchiveFormat(
+                                "Unexpected EOF skipping CRX header at offset ${zipOffset - remaining}"
+                            )
+                        }
+                        remaining -= 1L
+                    }
+                }
+                return extractZipStream(
+                    inputStream = BufferedInputStream(fis, EXTRACTION_BUFFER_SIZE),
+                    stagingDir = stagingDir,
+                    maxEntryCount = maxEntryCount,
+                    maxSingleEntryBytes = maxSingleEntryBytes,
+                    maxTotalUncompressedBytes = maxTotalUncompressedBytes,
+                    allowVerifiedContents = allowVerifiedContents,
+                    compressedArchiveBytes = payloadSize
+                )
+            }
+        }
+
+        // For small CRX2/CRX3 payloads (<= 8 MiB), use zero-copy NIO FileChannel.transferTo into a
+        // sliced ZIP so Java's native C-backed ZipFile central-directory reader unpacks at max speed.
+        val slicedZip = File.createTempFile("kiwi_slice_", ".zip", stagingDir.parentFile ?: context.cacheDir)
         try {
             FileInputStream(archiveFile).channel.use { srcChannel ->
                 FileOutputStream(slicedZip).channel.use { dstChannel ->
@@ -660,61 +693,63 @@ object KiwiExtensionUnpacker {
             }
         }.getOrDefault(false)
 
-        if (!indexAlreadyCurrent) {
-            runCatching {
-                if (!metadataDir.exists()) metadataDir.mkdirs()
-                val runtimeIndexJson = JSONObject().apply {
-                    put("extension_id", extensionId)
-                    put("version", version)
-                    put("browser_engine", "Kiwi-Orion-WebView")
-                    put("indexed_at", index.timestamp)
-                    put("total_files", exactMap.size)
-                    put("content_script_files", JSONArray(contentScriptPaths))
-                    put("dnr_ruleset_files", JSONArray(dnrPaths))
-                    val filesObj = JSONObject()
-                    for ((path, info) in exactMap) {
-                        filesObj.put(
-                            path,
-                            JSONObject().apply {
-                                put("size", info.sizeBytes)
-                                put("mime", info.mimeType)
-                            }
-                        )
-                    }
-                    put("files", filesObj)
-                }
-                runtimeIndexFile.writeText(runtimeIndexJson.toString())
-            }
-        }
-
-        // Defer Chromium 4KB SHA-256 block hashing off the install/startup critical path.
+        // Defer disk persistence of kiwi_runtime_index.json and 4KB SHA-256 block hashes off the
+        // install critical path; the in-memory O(1) packageIndexCache is already populated above.
         val hashesAlreadyCurrent = indexAlreadyCurrent && computedHashesFile.isFile
-        if (!hashesAlreadyCurrent && activeHashJobs.add("$extensionId:$version")) {
+        if ((!indexAlreadyCurrent || !hashesAlreadyCurrent) && activeHashJobs.add("$extensionId:$version")) {
             val candidatesSnapshot = hashCandidates.toList()
+            val exactMapSnapshot = LinkedHashMap(exactMap)
             hashScope.launch {
                 try {
                     if (!extensionDir.exists()) return@launch
-                    val computedHashesList = JSONArray()
-                    for ((relPath, file) in candidatesSnapshot) {
-                        if (!file.isFile) continue
+                    if (!metadataDir.exists()) metadataDir.mkdirs()
+                    if (!indexAlreadyCurrent) {
                         runCatching {
-                            val blockHashes = compute4KbBlockHashes(file)
-                            computedHashesList.put(
-                                JSONObject().apply {
-                                    put("path", relPath)
-                                    put("block_size", HASH_BLOCK_SIZE)
-                                    put("block_hashes", blockHashes)
+                            val runtimeIndexJson = JSONObject().apply {
+                                put("extension_id", extensionId)
+                                put("version", version)
+                                put("browser_engine", "Kiwi-Orion-WebView")
+                                put("indexed_at", index.timestamp)
+                                put("total_files", exactMapSnapshot.size)
+                                put("content_script_files", JSONArray(contentScriptPaths))
+                                put("dnr_ruleset_files", JSONArray(dnrPaths))
+                                val filesObj = JSONObject()
+                                for ((path, info) in exactMapSnapshot) {
+                                    filesObj.put(
+                                        path,
+                                        JSONObject().apply {
+                                            put("size", info.sizeBytes)
+                                            put("mime", info.mimeType)
+                                        }
+                                    )
                                 }
-                            )
+                                put("files", filesObj)
+                            }
+                            runtimeIndexFile.writeText(runtimeIndexJson.toString())
                         }
                     }
-                    if (!metadataDir.exists()) metadataDir.mkdirs()
-                    val computedHashesJson = JSONObject().apply {
-                        put("version", 2)
-                        put("extension_version", version)
-                        put("file_hashes", computedHashesList)
+                    if (!hashesAlreadyCurrent) {
+                        val computedHashesList = JSONArray()
+                        for ((relPath, file) in candidatesSnapshot) {
+                            if (!file.isFile) continue
+                            runCatching {
+                                val blockHashes = compute4KbBlockHashes(file)
+                                computedHashesList.put(
+                                    JSONObject().apply {
+                                        put("path", relPath)
+                                        put("block_size", HASH_BLOCK_SIZE)
+                                        put("block_hashes", blockHashes)
+                                    }
+                                )
+                            }
+                        }
+                        val computedHashesJson = JSONObject().apply {
+                            put("version", 2)
+                            put("extension_version", version)
+                            put("file_hashes", computedHashesList)
+                        }
+                        computedHashesFile.writeText(computedHashesJson.toString())
                     }
-                    computedHashesFile.writeText(computedHashesJson.toString())
                 } catch (_: Throwable) {
                 } finally {
                     activeHashJobs.remove("$extensionId:$version")

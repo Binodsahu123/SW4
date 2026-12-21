@@ -110,7 +110,7 @@ class ZipExtensionInstaller(
         val isCrx = readHeader == 4 && header[0] == 'C'.toByte() && header[1] == 'r'.toByte() && header[2] == '2'.toByte() && header[3] == '4'.toByte()
 
         if (isCrx) {
-            val tempArchiveFile = File.createTempFile("ext_stream_pkg_", ".tmp", context.cacheDir)
+            val tempArchiveFile = File.createTempFile("ext_stream_pkg_", ".tmp", sameFsTempDir())
             try {
                 java.io.BufferedOutputStream(tempArchiveFile.outputStream(), 64 * 1024).use { fos ->
                     val buf = ByteArray(64 * 1024)
@@ -136,7 +136,7 @@ class ZipExtensionInstaller(
 
         // Fast One-Pass Streaming Extraction for unsigned local ZIP archives
         val stagingId = UUID.randomUUID().toString()
-        val stagingDir = File(context.cacheDir, "ext_staging_$stagingId")
+        val stagingDir = File(sameFsTempDir(), "ext_staging_$stagingId")
         if (stagingDir.exists()) stagingDir.deleteRecursively()
         if (!stagingDir.mkdirs()) {
             throw ExtensionError.InstallerError.StagingFailed("Failed to create staging directory at ${stagingDir.absolutePath}")
@@ -191,9 +191,10 @@ class ZipExtensionInstaller(
             throw ExtensionError.InstallerError.InstallationRejected("CRX3 signature verification failed")
         }
 
-        // 1. Create isolated atomic staging directory
+        // 1. Create isolated atomic staging directory on the SAME filesystem as installed extensions
+        // (mirrors Chromium/Kiwi's extensions_dir/Temp so final renameTo() is O(1) atomic).
         val stagingId = UUID.randomUUID().toString()
-        val stagingDir = File(context.cacheDir, "ext_staging_$stagingId")
+        val stagingDir = File(sameFsTempDir(), "ext_staging_$stagingId")
         if (stagingDir.exists()) stagingDir.deleteRecursively()
         if (!stagingDir.mkdirs()) {
             throw ExtensionError.InstallerError.StagingFailed("Failed to create staging directory at ${stagingDir.absolutePath}")
@@ -226,6 +227,16 @@ class ZipExtensionInstaller(
         val hadExistingPackage: Boolean,
         val status: String
     )
+
+    /**
+     * Same-filesystem temp root (`<filesDir>/extensions/.temp`), mirroring Kiwi/Chromium's
+     * `GetInstallTempDir(extensions_dir)` so POSIX `renameTo()` moves small and large extensions
+     * in O(1) without falling back to `copyRecursively()`.
+     */
+    private fun sameFsTempDir(): File =
+        File(ExtensionDirectoryResolver.getExtensionsRootDir(context), ".temp").apply {
+            if (!exists()) mkdirs()
+        }
 
     private fun transactionDirectory(): File = File(context.filesDir, TRANSACTION_DIR).apply { mkdirs() }
 
@@ -486,7 +497,7 @@ class ZipExtensionInstaller(
             // The backup path is predetermined so a process death during the backup operation can
             // always be reconciled at next startup.
             val plannedBackupDir = if (targetExtensionDir.exists()) {
-                File(context.cacheDir, "ext_backup_${parsedExtension.id}_${System.currentTimeMillis()}_${UUID.randomUUID()}")
+                File(sameFsTempDir(), "ext_backup_${parsedExtension.id}_${System.currentTimeMillis()}_${UUID.randomUUID()}")
             } else null
             val transaction = InstallTransaction(
                 extensionId = parsedExtension.id,
