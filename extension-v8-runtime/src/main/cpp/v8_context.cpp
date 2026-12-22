@@ -442,36 +442,65 @@ bool V8ExtensionContext::ImportScriptsSync(const std::vector<std::string>& scrip
             bool recovered = false;
             std::string retryErr;
             if (compileErr.find("Invalid property name") != std::string::npos ||
-                compileErr.find("Extended_Pictographic") != std::string::npos) {
-                // Bundled V8/ICU lacks the Extended_Pictographic Unicode property table.
+                compileErr.find("Extended_Pictographic") != std::string::npos ||
+                compileErr.find("Emoji") != std::string::npos) {
+                // Bundled V8/ICU lacks Unicode emoji/pictographic property tables.
                 // Patch in memory only (both literal /.../gu and character-class [...]).
-                std::string patched = source;
-                const std::string needle = "\\p{Extended_Pictographic}";
-                const std::string innerRange =
+                const std::string emojiInnerRange =
                     "\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{2300}-\\u{23FF}\\u{2B00}-\\u{2BFF}\\u{FE0F}";
-                const std::string outerClass = "[" + innerRange + "]";
-                size_t pos = 0;
-                while ((pos = patched.find(needle, pos)) != std::string::npos) {
-                    // Detect whether this occurrence is inside an unclosed `[` character class.
-                    bool inCharClass = false;
-                    for (size_t back = pos; back > 0; --back) {
-                        const char c = patched[back - 1];
-                        if (c == '\n' || c == '/') break;
-                        const bool escaped = (back >= 2 && patched[back - 2] == '\\');
-                        if (!escaped && c == ']') break;
-                        if (!escaped && c == '[') { inCharClass = true; break; }
+                const std::string emojiOuterClass = "[" + emojiInnerRange + "]";
+                const std::string emojiModRange = "\\u{1F3FB}-\\u{1F3FF}";
+                const std::string emojiModClass = "[" + emojiModRange + "]";
+
+                auto replaceProp = [](std::string& text,
+                                      const std::string& needle,
+                                      const std::string& innerRange,
+                                      const std::string& outerClass,
+                                      bool checkCharClass) {
+                    size_t pos = 0;
+                    while ((pos = text.find(needle, pos)) != std::string::npos) {
+                        bool inCharClass = false;
+                        if (checkCharClass) {
+                            for (size_t back = pos; back > 0; --back) {
+                                const char c = text[back - 1];
+                                if (c == '\n' || c == '/') break;
+                                const bool escaped = (back >= 2 && text[back - 2] == '\\');
+                                if (!escaped && c == ']') break;
+                                if (!escaped && c == '[') { inCharClass = true; break; }
+                            }
+                        }
+                        const std::string& rep = inCharClass ? innerRange : outerClass;
+                        text.replace(pos, needle.size(), rep);
+                        pos += rep.size();
                     }
-                    const std::string& rep = inCharClass ? innerRange : outerClass;
-                    patched.replace(pos, needle.size(), rep);
-                    pos += rep.size();
+                };
+
+                struct PropReplacement {
+                    const char* prop;
+                    const std::string* inner;
+                    const std::string* outer;
+                };
+                const PropReplacement props[] = {
+                    {"\\p{Extended_Pictographic}", &emojiInnerRange, &emojiOuterClass},
+                    {"\\p{Emoji_Presentation}",    &emojiInnerRange, &emojiOuterClass},
+                    {"\\p{Emoji_Modifier_Base}",   &emojiInnerRange, &emojiOuterClass},
+                    {"\\p{Emoji_Modifier}",        &emojiModRange,   &emojiModClass},
+                    {"\\p{Emoji_Component}",       &emojiInnerRange, &emojiOuterClass},
+                    {"\\p{Emoji}",                 &emojiInnerRange, &emojiOuterClass},
+                };
+
+                std::string patched = source;
+                for (const auto& pr : props) {
+                    replaceProp(patched, pr.prop, *pr.inner, *pr.outer, true);
                 }
+
                 v8::Local<v8::String> patchedText;
                 if (patched != source &&
                     v8::String::NewFromUtf8(m_isolate, patched.c_str(), v8::NewStringType::kNormal).ToLocal(&patchedText)) {
                     v8::ScriptCompiler::Source patchedSource(patchedText, origin);
                     v8::TryCatch retryCatch(m_isolate);
                     if (v8::ScriptCompiler::Compile(context, &patchedSource).ToLocal(&script)) {
-                        LOGI("importScripts recovered Extended_Pictographic regex in %s", relative.c_str());
+                        LOGI("importScripts recovered Unicode emoji/pictographic regex in %s", relative.c_str());
                         recovered = true;
                     } else {
                         retryErr = FormatException(m_isolate, context, retryCatch);
@@ -479,14 +508,20 @@ bool V8ExtensionContext::ImportScriptsSync(const std::vector<std::string>& scrip
                 }
                 // Also handle double-escaped string patterns if first pass didn't recover
                 if (!recovered) {
-                    const std::string needleEsc = "\\\\p{Extended_Pictographic}";
+                    const std::string emojiEscClass =
+                        "[\\\\u{1F000}-\\\\u{1FAFF}\\\\u{2600}-\\\\u{27BF}\\\\u{2300}-\\\\u{23FF}\\\\u{2B00}-\\\\u{2BFF}\\\\u{FE0F}]";
+                    const std::string emojiModEscClass = "[\\\\u{1F3FB}-\\\\u{1F3FF}]";
+                    const PropReplacement escProps[] = {
+                        {"\\\\p{Extended_Pictographic}", &emojiEscClass, &emojiEscClass},
+                        {"\\\\p{Emoji_Presentation}",    &emojiEscClass, &emojiEscClass},
+                        {"\\\\p{Emoji_Modifier_Base}",   &emojiEscClass, &emojiEscClass},
+                        {"\\\\p{Emoji_Modifier}",        &emojiModEscClass, &emojiModEscClass},
+                        {"\\\\p{Emoji_Component}",       &emojiEscClass, &emojiEscClass},
+                        {"\\\\p{Emoji}",                 &emojiEscClass, &emojiEscClass},
+                    };
                     std::string patched2 = patched;
-                    size_t p2 = 0;
-                    while ((p2 = patched2.find(needleEsc, p2)) != std::string::npos) {
-                        const std::string repEsc =
-                            "[\\\\u{1F000}-\\\\u{1FAFF}\\\\u{2600}-\\\\u{27BF}\\\\u{2300}-\\\\u{23FF}\\\\u{2B00}-\\\\u{2BFF}\\\\u{FE0F}]";
-                        patched2.replace(p2, needleEsc.size(), repEsc);
-                        p2 += repEsc.size();
+                    for (const auto& pr : escProps) {
+                        replaceProp(patched2, pr.prop, *pr.inner, *pr.outer, false);
                     }
                     v8::Local<v8::String> patchedText2;
                     if (patched2 != patched &&
@@ -494,7 +529,7 @@ bool V8ExtensionContext::ImportScriptsSync(const std::vector<std::string>& scrip
                         v8::ScriptCompiler::Source patchedSource2(patchedText2, origin);
                         v8::TryCatch retryCatch2(m_isolate);
                         if (v8::ScriptCompiler::Compile(context, &patchedSource2).ToLocal(&script)) {
-                            LOGI("importScripts recovered double-escaped Extended_Pictographic in %s", relative.c_str());
+                            LOGI("importScripts recovered double-escaped Unicode emoji regex in %s", relative.c_str());
                             recovered = true;
                         } else {
                             retryErr = FormatException(m_isolate, context, retryCatch2);
