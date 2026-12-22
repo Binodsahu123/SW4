@@ -196,7 +196,7 @@ std::vector<std::string> RequiredPermissionsForApi(const std::string& apiLower) 
     if (ns == "storage") return {"storage"};
     if (ns == "notifications") return {"notifications"};
     if (ns == "downloads") {
-        if (apiLower == "downloads.open") return {"downloads.open", "downloads"};
+        if (apiLower == "downloads.open") return {"downloads.open"};
         return {"downloads"};
     }
     if (ns == "bookmarks") return {"bookmarks"};
@@ -206,10 +206,22 @@ std::vector<std::string> RequiredPermissionsForApi(const std::string& apiLower) 
     if (ns == "offscreen") return {"offscreen"};
     if (ns == "contentsettings") return {"contentsettings"};
     if (ns == "contextmenus") return {"contextmenus"};
-    if (ns == "commands") return {"commands"};
-    if (ns == "omnibox") return {"omnibox"};
+    // commands and omnibox are top-level manifest keys in Chrome/Kiwi, not permissions[] entries.
     if (ns == "debugger") return {"debugger"};
     if (ns == "desktopcapture") return {"desktopcapture"};
+    if (ns == "dns") return {"dns"};
+    if (ns == "vpnprovider") return {"vpnprovider"};
+    if (ns == "tabcapture") return {"tabcapture"};
+    if (ns == "pagecapture") return {"pagecapture"};
+    if (ns == "declarativecontent") return {"declarativecontent"};
+    if (ns == "audio") return {"audio"};
+    if (ns == "bluetooth" || ns == "bluetoothlowenergy" || ns == "bluetoothsocket") return {"bluetooth"};
+    if (ns == "usb") return {"usb"};
+    if (ns == "hid") return {"hid"};
+    if (ns == "serial") return {"serial"};
+    if (ns == "sockets") return {"sockets"};
+    if (ns == "socket") return {"socket"};
+    if (ns == "filesystem") return {"filesystem"};
     if (ns == "identity") return {"identity"};
     if (ns == "idle") return {"idle"};
     if (ns == "management") return {"management"};
@@ -231,7 +243,7 @@ std::vector<std::string> RequiredPermissionsForApi(const std::string& apiLower) 
     if (ns == "fontsettings") return {"fontsettings"};
     if (ns == "declarativenetrequest") {
         if (apiLower == "declarativenetrequest.getmatchedrules") {
-            return {"declarativenetrequestfeedback", "declarativenetrequest"};
+            return {"declarativenetrequestfeedback"};
         }
         return {"declarativenetrequest", "declarativenetrequestwithhostaccess"};
     }

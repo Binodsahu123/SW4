@@ -22,34 +22,6 @@ add_library(swift_extension_core SHARED
     extension_core/kiwi_cookies_browsing_core.cpp
     extension_core/kiwi_extension_ui_prefs_core.cpp
     extension_core/kiwi_vpn_declarative_core.cpp
-    extension_core/apis/kiwi_dns_api.cpp
-    extension_core/apis/kiwi_sockets_tcp_api.cpp
-    extension_core/apis/kiwi_sockets_tcp_server_api.cpp
-    extension_core/apis/kiwi_sockets_udp_api.cpp
-    extension_core/apis/kiwi_socket_legacy_api.cpp
-    extension_core/apis/kiwi_cast_channel_api.cpp
-    extension_core/apis/kiwi_networking_api.cpp
-    extension_core/apis/kiwi_usb_api.cpp
-    extension_core/apis/kiwi_hid_api.cpp
-    extension_core/apis/kiwi_serial_api.cpp
-    extension_core/apis/kiwi_audio_api.cpp
-    extension_core/apis/kiwi_bluetooth_api.cpp
-    extension_core/apis/kiwi_printer_scan_webcam_api.cpp
-    extension_core/apis/kiwi_app_window_runtime_api.cpp
-    extension_core/apis/kiwi_filesystem_handlers_api.cpp
-    extension_core/apis/kiwi_platform_misc_api.cpp
-    extension_core/apis/kiwi_bookmarks_history_topsites_api.cpp
-    extension_core/apis/kiwi_cookies_api.cpp
-    extension_core/apis/kiwi_browsing_data_api.cpp
-    extension_core/apis/kiwi_downloads_api.cpp
-    extension_core/apis/kiwi_tabs_windows_sessions_api.cpp
-    extension_core/apis/kiwi_web_navigation_capture_api.cpp
-    extension_core/apis/kiwi_action_menus_commands_api.cpp
-    extension_core/apis/kiwi_settings_privacy_devtools_api.cpp
-    extension_core/apis/kiwi_developer_activity_metrics_api.cpp
-    extension_core/apis/kiwi_autofill_passwords_safebrowsing_api.cpp
-    extension_core/apis/kiwi_settings_language_overrides_api.cpp
-    extension_core/apis/kiwi_automation_webview_store_api.cpp
     extension_core/kiwi_extension_service_core.cpp
     extension_core/isolated_world_manager.cpp
     extension_core/main_world_executor.cpp

@@ -369,31 +369,43 @@ KiwiApiDispatchOutcome KiwiExtensionApiDispatcher::Dispatch(
     // Fast-path POSIX DNS resolution directly inside `:v8worker` without Binder IPC.
     if (apiName == "dns.resolve") {
         const std::string host = ExtractFirstArgString(payloadJson);
-        if (!host.empty()) {
-            struct addrinfo hints{};
-            hints.ai_family = AF_UNSPEC;
-            hints.ai_socktype = SOCK_STREAM;
-            struct addrinfo* res = nullptr;
-            if (getaddrinfo(host.c_str(), nullptr, &hints, &res) == 0 && res) {
-                char ipBuf[INET6_ADDRSTRLEN] = {0};
-                if (res->ai_addr->sa_family == AF_INET) {
-                    const auto* sin = reinterpret_cast<const struct sockaddr_in*>(res->ai_addr);
-                    inet_ntop(AF_INET, &sin->sin_addr, ipBuf, sizeof(ipBuf));
-                } else if (res->ai_addr->sa_family == AF_INET6) {
-                    const auto* sin6 = reinterpret_cast<const struct sockaddr_in6*>(res->ai_addr);
-                    inet_ntop(AF_INET6, &sin6->sin6_addr, ipBuf, sizeof(ipBuf));
-                }
-                freeaddrinfo(res);
-                if (ipBuf[0] != '\0') {
-                    g_fastPathCalls.fetch_add(1, std::memory_order_relaxed);
-                    outcome.handledLocally = true;
-                    outcome.resultJson = std::string("{\"resultCode\":0,\"address\":") + JsonEscape(ipBuf) + "}";
-                    return outcome;
-                }
-            } else if (res) {
-                freeaddrinfo(res);
-            }
+        const bool invalidHost = host.empty() || host.size() > 255 ||
+            host.find("://") != std::string::npos ||
+            host.find('/') != std::string::npos ||
+            host.find_first_of(" \t\r\n") != std::string::npos;
+        if (invalidHost) {
+            g_fastPathCalls.fetch_add(1, std::memory_order_relaxed);
+            outcome.handledLocally = true;
+            outcome.resultJson = "{\"resultCode\":-105}";
+            return outcome;
         }
+        struct addrinfo hints{};
+        hints.ai_family = AF_UNSPEC;
+        hints.ai_socktype = SOCK_STREAM;
+        struct addrinfo* res = nullptr;
+        if (getaddrinfo(host.c_str(), nullptr, &hints, &res) == 0 && res) {
+            char ipBuf[INET6_ADDRSTRLEN] = {0};
+            if (res->ai_addr->sa_family == AF_INET) {
+                const auto* sin = reinterpret_cast<const struct sockaddr_in*>(res->ai_addr);
+                inet_ntop(AF_INET, &sin->sin_addr, ipBuf, sizeof(ipBuf));
+            } else if (res->ai_addr->sa_family == AF_INET6) {
+                const auto* sin6 = reinterpret_cast<const struct sockaddr_in6*>(res->ai_addr);
+                inet_ntop(AF_INET6, &sin6->sin6_addr, ipBuf, sizeof(ipBuf));
+            }
+            freeaddrinfo(res);
+            if (ipBuf[0] != '\0') {
+                g_fastPathCalls.fetch_add(1, std::memory_order_relaxed);
+                outcome.handledLocally = true;
+                outcome.resultJson = std::string("{\"resultCode\":0,\"address\":") + JsonEscape(ipBuf) + "}";
+                return outcome;
+            }
+        } else if (res) {
+            freeaddrinfo(res);
+        }
+        g_fastPathCalls.fetch_add(1, std::memory_order_relaxed);
+        outcome.handledLocally = true;
+        outcome.resultJson = "{\"resultCode\":-105}";
+        return outcome;
     }
 
     // Track port lifecycle in native C++ KiwiMessageRouter before crossing JNI/Binder.

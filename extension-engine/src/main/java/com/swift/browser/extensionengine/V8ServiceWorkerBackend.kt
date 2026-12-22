@@ -294,19 +294,11 @@ class V8ServiceWorkerBackend(
         val adapter = permissionAdapter
         return if (adapter != null) {
             val effective = adapter.getAll(parsedExtension.id, isPrivate)
-            val perms = if (effective.permissions.isNotEmpty() || parsedExtension.permissions.isEmpty()) {
-                effective.permissions
-            } else {
-                parsedExtension.permissions
-            }
-            val hosts = if (effective.origins.isNotEmpty() || parsedExtension.hostPermissions.isEmpty()) {
-                effective.origins
-            } else {
-                parsedExtension.hostPermissions
-            }
+            // Canonical permission adapter is the single source of truth; do NOT fall back
+            // to parsedExtension.permissions when the user has blocked all permissions.
             Triple(
-                perms,
-                hosts,
+                effective.permissions,
+                effective.origins,
                 adapter.isAllowedInPrivate(parsedExtension.id) to adapter.isAllowedFileSchemeAccess(parsedExtension.id)
             )
         } else {
